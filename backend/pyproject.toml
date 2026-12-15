@@ -1,0 +1,35 @@
+[project]
+name = "ytdlhost-backend"
+version = "0.1.0"
+description = "Self-hosted YTDLnis-like media archiver, Android PWA share target, cookie vault, and ABR streaming server"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.6",
+    "uvicorn[standard]>=0.34.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "psycopg[binary]>=3.2.3",
+    "pgvector>=0.3.6",
+    "pydantic-settings>=2.7.0",
+    "yt-dlp>=2025.1.1",
+    "boto3>=1.35.90",
+    "cryptography>=44.0.0",
+    "argon2-cffi>=23.1.0",
+    "httpx>=0.28.1",
+    "python-multipart>=0.0.20",
+    "numpy>=2.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

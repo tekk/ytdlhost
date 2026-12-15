@@ -1,0 +1,65 @@
+# Coolify-optimized Docker Compose stack
+# Coolify Traefik v3 terminates HTTPS/HTTP3 and routes https://ytdl.tekk.sk -> app:8080.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ytdlhost}
+      POSTGRES_USER: ${POSTGRES_USER:-ytdlhost}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${SERVICE_PASSWORD_POSTGRES:-ytdlhost_change_me}}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ytdlhost} -d ${POSTGRES_DB:-ytdlhost}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      SERVICE_FQDN_APP_8080: ${SERVICE_FQDN_APP_8080:-}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ytdlhost}:${POSTGRES_PASSWORD:-${SERVICE_PASSWORD_POSTGRES:-ytdlhost_change_me}}@db:5432/${POSTGRES_DB:-ytdlhost}
+      SECRET_KEY: ${SECRET_KEY:-${SERVICE_PASSWORD_SECRET:-change-me-to-a-long-random-secret-key-min-32-chars}}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-${SERVICE_PASSWORD_ENCRYPTION:-change-me-to-another-long-random-encryption-key}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_URL: ${PUBLIC_URL:-${SERVICE_FQDN_APP:-}}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      MEDIA_ROOT: /data/media
+      TEMP_ROOT: /data/tmp
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_BUCKET: ${S3_BUCKET:-ytdlhost}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_PREFIX: ${S3_PREFIX:-media}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      MAX_CONCURRENT_DOWNLOADS: ${MAX_CONCURRENT_DOWNLOADS:-3}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_API_URL: ${EMBEDDING_API_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+    volumes:
+      - media_data:/data/media
+      - temp_data:/data/tmp
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  media_data:
+  temp_data:
