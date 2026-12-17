@@ -12,6 +12,7 @@ import {
   WifiOff,
   Zap,
 } from "lucide-react";
+import { useNegotiatedProtocol } from "../lib/protocol";
 
 const PROVIDER_NAMES: Record<string, string> = {
   YT: "YouTube",
@@ -79,10 +80,15 @@ export function ModeBadge({
 }
 
 export function ProtocolBadge({ protocol }: { protocol: string }) {
-  const isH3 = protocol.includes("3");
+  const effective = useNegotiatedProtocol(protocol);
+  const isH3 = effective.includes("3");
+  const title =
+    protocol && effective !== protocol
+      ? `Client transport: ${effective} (upstream proxy hop: ${protocol})`
+      : `Negotiated transport: ${effective}`;
   return (
     <span
-      title={`Negotiated transport: ${protocol}`}
+      title={title}
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${
         isH3
           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
@@ -90,7 +96,7 @@ export function ProtocolBadge({ protocol }: { protocol: string }) {
       }`}
     >
       <Zap className="h-2.5 w-2.5" />
-      {protocol || "HTTPS"}
+      {effective}
     </span>
   );
 }
