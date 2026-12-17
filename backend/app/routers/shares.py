@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -20,7 +21,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.dependencies import get_current_user
 from app.models import MediaItem, ShareLink, User
-from app.routers.media import _safe_filename, stream_stored_file
+from app.routers.media import _safe_filename, sanitize_m3u8_codecs, stream_stored_file
 from app.security import generate_short_slug, hash_password, verify_password
 from app.services.runtime_settings import get_storage_backend
 
@@ -360,18 +361,29 @@ async def public_share_abr(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ABR unavailable")
 
     storage = await get_storage_backend(db)
-    # Propagate share token onto relative playlist URI requests if password-protected
+    # Propagate share token onto ALL relative playlist & init segment URIs if password-protected
     if st and asset_path.endswith(".m3u8"):
-        raw = (
+        raw_bytes = sanitize_m3u8_codecs(
             await storage.read_bytes(f"{media.storage_dir}/abr/{asset_path}")
-        ).decode("utf-8")
+        )
+        raw = raw_bytes.decode("utf-8")
+
+        def _append_st(uri: str) -> str:
+            sep = "&" if "?" in uri else "?"
+            return f"{uri}{sep}st={st}"
+
         lines = []
         for line in raw.splitlines():
             if line and not line.startswith("#"):
-                sep = "&" if "?" in line else "?"
-                lines.append(f"{line}{sep}st={st}")
-            elif "URI=\"" in line:
-                lines.append(line.replace(".m3u8\"", f".m3u8?st={st}\""))
+                lines.append(_append_st(line))
+            elif 'URI="' in line:
+                lines.append(
+                    re.sub(
+                        r'URI="([^"]+)"',
+                        lambda m: f'URI="{_append_st(m.group(1))}"',
+                        line,
+                    )
+                )
             else:
                 lines.append(line)
         return await _m3u8_text_response("\n".join(lines) + "\n")

@@ -124,13 +124,14 @@ async def test_full_end_to_end_api_flow(pg_client):
     full_dir = media_root / rel_dir
     (full_dir / "abr" / "v720").mkdir(parents=True)
     (full_dir / "abr" / "master.m3u8").write_text(
-        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720\nv720/index.m3u8\n',
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,CODECS="avc1.6400-63,mp4a.40.2"\nv720/index.m3u8\n',
         encoding="utf-8",
     )
     (full_dir / "abr" / "v720" / "index.m3u8").write_text(
-        "#EXTM3U\n#EXTINF:4.0,\nseg_0000.m4s\n#EXT-X-ENDLIST\n",
+        '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:4.0,\nseg_0000.m4s\n#EXT-X-ENDLIST\n',
         encoding="utf-8",
     )
+    (full_dir / "abr" / "v720" / "init.mp4").write_bytes(b"FAKEINITMP4")
     (full_dir / "abr" / "v720" / "seg_0000.m4s").write_bytes(b"FAKEFMP4DATA0123456789")
     (full_dir / "video.mp4").write_bytes(b"0123456789ABCDEFGHIJ")
 
@@ -195,10 +196,12 @@ async def test_full_end_to_end_api_flow(pg_client):
     assert len(search_res.json()["items"]) == 1
     assert search_res.json()["items"][0]["id"] == str(media_id)
 
-    # ABR master.m3u8 + segment byte-range streaming
+    # ABR master.m3u8 + segment byte-range streaming (verifies negative avc1 level sanitization too)
     abr_res = await client.get(f"/api/media/{media_id}/abr/master.m3u8")
     assert abr_res.status_code == 200
     assert "v720/index.m3u8" in abr_res.text
+    assert "avc1.640028,mp4a.40.2" in abr_res.text
+    assert "avc1.6400-63" not in abr_res.text
 
     range_res = await client.get(
         f"/api/media/{media_id}/stream",
@@ -252,6 +255,21 @@ async def test_full_end_to_end_api_flow(pg_client):
         )
         assert pub_m3u8.status_code == 200
         assert f"v720/index.m3u8?st={stoken}" in pub_m3u8.text
+        assert "avc1.640028,mp4a.40.2" in pub_m3u8.text
+        assert "avc1.6400-63" not in pub_m3u8.text
+
+        pub_child = await anon.get(
+            "/api/public/shares/nas-demo/abr/v720/index.m3u8", params={"st": stoken}
+        )
+        assert pub_child.status_code == 200
+        assert f'URI="init.mp4?st={stoken}"' in pub_child.text
+        assert f"seg_0000.m4s?st={stoken}" in pub_child.text
+
+        pub_init = await anon.get(
+            "/api/public/shares/nas-demo/abr/v720/init.mp4", params={"st": stoken}
+        )
+        assert pub_init.status_code == 200
+        assert pub_init.content == b"FAKEINITMP4"
 
         # Share-target POST server fallback
         redir = await anon.post(

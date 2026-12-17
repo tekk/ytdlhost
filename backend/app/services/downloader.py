@@ -377,7 +377,17 @@ def _rfc6381_video_codec(vstream: dict[str, Any] | None) -> str:
     codec = str(vstream.get("codec_name") or "").lower()
     if codec == "h264":
         profile = str(vstream.get("profile") or "").lower()
-        level = _safe_int(vstream.get("level"), 40)
+        level = _safe_int(vstream.get("level"), 0)
+        if level <= 0 or level > 62:
+            w = _safe_int(vstream.get("width"))
+            h = _safe_int(vstream.get("height"))
+            pixels = w * h
+            if pixels > 1920 * 1080:
+                level = 51
+            elif pixels >= 1280 * 720:
+                level = 40
+            else:
+                level = 31
         profile_hex = "6400"
         if "baseline" in profile:
             profile_hex = "42e0"
@@ -586,7 +596,10 @@ async def build_abr_hls_package(
 
         vprobe = await ffprobe_media(src_path)
         vmeta = _extract_video_audio_meta(vprobe)
+        src_w = vmeta["width"] or target_h
         src_h = vmeta["height"] or target_h
+        is_portrait = src_w < src_h
+        src_tier = min(src_w, src_h) if is_portrait else src_h
         vstream = next(
             (s for s in (vprobe.get("streams") or []) if s.get("codec_type") == "video"),
             None,
@@ -596,7 +609,7 @@ async def build_abr_hls_package(
         vdir = abr_dir / f"v{target_h}"
         vdir.mkdir(parents=True, exist_ok=True)
 
-        can_stream_copy = can_copy and vcodec_name == "h264" and abs(src_h - target_h) <= 24
+        can_stream_copy = can_copy and vcodec_name == "h264" and abs(src_tier - target_h) <= 24
         v_args = ["-i", str(src_path), "-an"]
         if can_stream_copy:
             v_args.extend(["-c:v", "copy"])
@@ -606,6 +619,11 @@ async def build_abr_hls_package(
             )
             maxrate = int(target_kbps * 1.35)
             bufsize = int(target_kbps * 2.0)
+            scale_expr = (
+                f"scale={target_h}:-2:flags=lanczos"
+                if is_portrait
+                else f"scale=-2:{target_h}:flags=lanczos"
+            )
             v_args.extend(
                 [
                     "-c:v",
@@ -617,7 +635,7 @@ async def build_abr_hls_package(
                     "-pix_fmt",
                     "yuv420p",
                     "-vf",
-                    f"scale=-2:{target_h}:flags=lanczos",
+                    scale_expr,
                     "-b:v",
                     f"{target_kbps}k",
                     "-maxrate",
@@ -662,6 +680,13 @@ async def build_abr_hls_package(
             (s for s in (seg_probe.get("streams") or []) if s.get("codec_type") == "video"),
             vstream,
         )
+        # Prefer source stream's real H.264 level/profile if init.mp4 reports level=-99
+        codec_stream = dict(seg_vstream or vstream or {})
+        if _safe_int(codec_stream.get("level"), 0) <= 0 and vstream:
+            if _safe_int(vstream.get("level"), 0) > 0:
+                codec_stream["level"] = vstream["level"]
+            if vstream.get("profile") and not codec_stream.get("profile"):
+                codec_stream["profile"] = vstream["profile"]
         out_w = _safe_int(seg_vstream.get("width") if seg_vstream else 0) or int(
             round(target_h * 16 / 9)
         )
@@ -669,7 +694,7 @@ async def build_abr_hls_package(
         if out_w % 2 == 1:
             out_w += 1
         fps = vmeta["fps"] or 30.0
-        v_rfc = _rfc6381_video_codec(seg_vstream)
+        v_rfc = _rfc6381_video_codec(codec_stream)
         v_total, v_avg_bps, v_peak_bps = _compute_hls_dir_bandwidth(vdir, duration_sec)
         combined_avg = v_avg_bps + (audio_bitrate_bps if has_audio else 0)
         combined_peak = v_peak_bps + (audio_bitrate_bps if has_audio else 0)
@@ -1113,10 +1138,13 @@ async def execute_download_job(
         requested_ladder = list(DEFAULT_LADDER)
 
     all_formats = info.get("formats") or []
-    max_source_h = max(
-        [_safe_int(f.get("height")) for f in all_formats if _safe_int(f.get("height")) > 0]
-        or [720]
-    )
+    source_tiers = []
+    for f in all_formats:
+        fh = _safe_int(f.get("height"))
+        fw = _safe_int(f.get("width"))
+        if fh > 0:
+            source_tiers.append(min(fw, fh) if (fw > 0 and fw < fh) else fh)
+    max_source_h = max(source_tiers or [720])
     effective_ladder = [h for h in requested_ladder if h <= max_source_h]
     if not effective_ladder:
         effective_ladder = [max_source_h]

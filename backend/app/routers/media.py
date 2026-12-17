@@ -114,6 +114,15 @@ def serialize_media(
     return data
 
 
+def sanitize_m3u8_codecs(raw: bytes) -> bytes:
+    """Repair legacy negative H.264 level strings like avc1.6400-63 -> avc1.640028."""
+    return re.sub(
+        rb"avc1\.([0-9a-fA-F]{4})-[0-9a-fA-F]+",
+        rb"avc1.\g<1>28",
+        raw,
+    )
+
+
 async def stream_stored_file(
     storage: StorageBackend,
     rel_path: str,
@@ -136,6 +145,8 @@ async def stream_stored_file(
     suffix = Path(rel_path).suffix.lower()
     if suffix in {".m3u8", ".vtt", ".srt"} and not range_header:
         raw = await storage.read_bytes(rel_path)
+        if suffix == ".m3u8":
+            raw = sanitize_m3u8_codecs(raw)
         headers["Content-Length"] = str(len(raw))
         return Response(content=raw, media_type=meta.content_type, headers=headers)
 

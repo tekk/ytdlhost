@@ -89,6 +89,7 @@ export function AbrPlayer({
   const [showControlsMenu, setShowControlsMenu] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [activeSubLang, setActiveSubLang] = useState<string>("off");
+  const [playbackError, setPlaybackError] = useState<string>("");
 
   const [stats, setStats] = useState({
     bandwidthMbps: 0,
@@ -111,6 +112,7 @@ export function AbrPlayer({
     setLevels([]);
     setSelectedLevel(-1);
     setActiveLevel(-1);
+    setPlaybackError("");
 
     if (abrUrl && mediaType !== "audio") {
       if (Hls.isSupported()) {
@@ -126,6 +128,7 @@ export function AbrPlayer({
         hls.attachMedia(el);
 
         hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+          setPlaybackError("");
           const parsedLevels: HlsLevelInfo[] = data.levels
             .map((lvl, idx) => ({
               index: idx,
@@ -147,6 +150,25 @@ export function AbrPlayer({
               resolution: lvl.width && lvl.height ? `${lvl.width}×${lvl.height}` : prev.resolution,
               codec: lvl.codecs || prev.codec,
             }));
+          }
+        });
+
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (!data.fatal) return;
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && data.response?.code !== 401 && data.response?.code !== 404) {
+            hls.startLoad();
+            return;
+          }
+          hls.destroy();
+          hlsRef.current = null;
+          if (streamUrl && streamUrl !== abrUrl) {
+            el.src = streamUrl;
+          } else {
+            setPlaybackError(`Playback failed (${data.details || "HLS error"})`);
           }
         });
 
@@ -338,8 +360,10 @@ export function AbrPlayer({
             </div>
             <audio
               ref={audioRef}
+              preload="metadata"
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
+              onError={() => setPlaybackError("Audio stream failed to load")}
               onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
               className="hidden"
@@ -351,10 +375,11 @@ export function AbrPlayer({
               ref={videoRef}
               poster={posterUrl || undefined}
               playsInline
-              crossOrigin="anonymous"
+              preload="metadata"
               onClick={togglePlay}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
+              onError={() => setPlaybackError("Video stream failed to load")}
               onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
               className="h-full w-full cursor-pointer object-contain"
@@ -382,6 +407,12 @@ export function AbrPlayer({
                 <div>Est BW: {stats.bandwidthMbps ? `${stats.bandwidthMbps} Mbps` : "—"}</div>
                 <div>Buffer: {stats.bufferSec}s</div>
                 {stats.codec && <div className="max-w-52 truncate">Codec: {stats.codec}</div>}
+              </div>
+            )}
+
+            {playbackError && (
+              <div className="absolute inset-x-4 bottom-4 rounded-lg border border-red-500/40 bg-zinc-950/90 px-3 py-2 text-center font-mono text-xs text-red-400">
+                {playbackError}
               </div>
             )}
           </div>

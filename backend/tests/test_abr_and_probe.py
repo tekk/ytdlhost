@@ -66,6 +66,12 @@ async def test_abr_hls_packaging_with_real_ffmpeg(tmp_path: Path):
     assert "v720/index.m3u8" in master_text
     assert "v480/index.m3u8" in master_text
     assert "v360/index.m3u8" in master_text
+    assert 'avc1.6400-' not in master_text
+    import re
+    codecs_matches = re.findall(r'CODECS="([^"]+)"', master_text)
+    assert len(codecs_matches) == 3
+    for cm in codecs_matches:
+        assert re.match(r'^avc1\.[0-9a-f]{6},mp4a\.40\.2$', cm), f"Invalid RFC 6381 codecs: {cm}"
 
     # Verify segments & init.mp4 exist and probe cleanly
     assert (abr_dir / "audio" / "index.m3u8").is_file()
