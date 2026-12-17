@@ -6,6 +6,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  Users,
   WifiOff,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,7 +14,14 @@ import type { SystemStatus, UserProfile } from "../types/api";
 import { ProtocolBadge } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
-export type NavTab = "library" | "queue" | "cookies" | "playlists" | "offline" | "settings";
+export type NavTab =
+  | "library"
+  | "others"
+  | "queue"
+  | "cookies"
+  | "playlists"
+  | "offline"
+  | "settings";
 
 interface AppShellProps {
   activeTab: NavTab;
@@ -22,6 +30,7 @@ interface AppShellProps {
   status: SystemStatus | null;
   activeJobCount: number;
   offlineCount: number;
+  otherUsersMediaCount: number;
   onOpenCapture: () => void;
   onLogout: () => void;
   children: ReactNode;
@@ -34,6 +43,7 @@ export function AppShell({
   status,
   activeJobCount,
   offlineCount,
+  otherUsersMediaCount,
   onOpenCapture,
   onLogout,
   children,
@@ -45,6 +55,16 @@ export function AppShell({
     badge?: number;
   }> = [
     { id: "library", label: "Library", icon: Film },
+    ...(user.is_admin
+      ? [
+          {
+            id: "others" as NavTab,
+            label: "Users",
+            icon: Users,
+            badge: otherUsersMediaCount || undefined,
+          },
+        ]
+      : []),
     { id: "queue", label: "Queue", icon: Activity, badge: activeJobCount || undefined },
     { id: "cookies", label: "Cookies", icon: Cookie },
     { id: "playlists", label: "Lists", icon: ListVideo },
@@ -162,7 +182,11 @@ export function AppShell({
       </main>
 
       {/* Android PWA Bottom Navigation */}
-      <nav className="pb-safe fixed bottom-0 left-0 right-0 z-30 grid grid-cols-6 border-t border-zinc-200 bg-white/95 pt-1.5 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+      <nav
+        className={`pb-safe fixed bottom-0 left-0 right-0 z-30 grid ${
+          navItems.length === 7 ? "grid-cols-7" : "grid-cols-6"
+        } border-t border-zinc-200 bg-white/95 pt-1.5 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95`}
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;

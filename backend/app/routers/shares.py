@@ -112,13 +112,13 @@ async def list_shares(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = (
-        select(ShareLink)
-        .options(selectinload(ShareLink.media))
-        .where(ShareLink.user_id == user.id)
-    )
+    stmt = select(ShareLink).options(selectinload(ShareLink.media))
     if media_id:
         stmt = stmt.where(ShareLink.media_id == media_id)
+        if not user.is_admin:
+            stmt = stmt.where(ShareLink.user_id == user.id)
+    else:
+        stmt = stmt.where(ShareLink.user_id == user.id)
     stmt = stmt.order_by(ShareLink.created_at.desc())
     res = await db.execute(stmt)
     return [_serialize_share(s, s.media) for s in res.scalars().all()]
@@ -131,7 +131,7 @@ async def create_share(
     db: AsyncSession = Depends(get_db),
 ):
     media = await db.get(MediaItem, payload.media_id)
-    if not media or media.user_id != user.id:
+    if not media or (media.user_id != user.id and not user.is_admin):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")
 
     slug = (payload.custom_slug or "").strip().lower()
@@ -179,7 +179,7 @@ async def delete_share(
     db: AsyncSession = Depends(get_db),
 ):
     share = await db.get(ShareLink, share_id)
-    if not share or share.user_id != user.id:
+    if not share or (share.user_id != user.id and not user.is_admin):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share not found")
     await db.delete(share)
     await db.commit()

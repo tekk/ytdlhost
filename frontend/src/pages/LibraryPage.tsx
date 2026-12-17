@@ -11,6 +11,7 @@ import {
   Search,
   Share2,
   Trash2,
+  Users,
   WifiOff,
   X,
 } from "lucide-react";
@@ -25,11 +26,13 @@ import {
 import { apiFetch } from "../lib/api";
 import { formatBytes, formatDuration, formatRelativeTime } from "../lib/formatters";
 import { removeMediaOffline, saveMediaOffline } from "../lib/offlineStore";
-import type { MediaItem, PlaylistSummary } from "../types/api";
+import type { MediaItem, MediaOwnerFacet, PlaylistSummary } from "../types/api";
 
 interface LibraryPageProps {
+  scope?: "own" | "others";
   items: MediaItem[];
   providers: Array<{ badge: string; count: number }>;
+  owners?: MediaOwnerFacet[];
   playlists: PlaylistSummary[];
   offlineIds: Set<string>;
   selectedMediaId: string | null;
@@ -41,6 +44,7 @@ interface LibraryPageProps {
     mediaType: string;
     favorite: boolean;
     playlistId: string;
+    ownerId: string;
   }) => void;
   onRefresh: () => void;
   onOfflineChanged: () => void;
@@ -49,8 +53,10 @@ interface LibraryPageProps {
 }
 
 export function LibraryPage({
+  scope = "own",
   items,
   providers,
+  owners = [],
   playlists,
   offlineIds,
   selectedMediaId,
@@ -66,6 +72,7 @@ export function LibraryPage({
   const [provider, setProvider] = useState("");
   const [mediaType, setMediaType] = useState("");
   const [favorite, setFavorite] = useState(false);
+  const [ownerId, setOwnerId] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [playlistTarget, setPlaylistTarget] = useState<MediaItem | null>(null);
   const [offlineTarget, setOfflineTarget] = useState<MediaItem | null>(null);
@@ -80,11 +87,12 @@ export function LibraryPage({
         mediaType,
         favorite,
         playlistId: activePlaylistFilter,
+        ownerId,
       });
     }, 200);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, provider, mediaType, favorite, activePlaylistFilter]);
+  }, [q, provider, mediaType, favorite, activePlaylistFilter, ownerId]);
 
   const activeMedia = selectedMediaId
     ? items.find((m) => m.id === selectedMediaId) || null
@@ -144,6 +152,51 @@ export function LibraryPage({
 
   return (
     <div className="space-y-4">
+      {scope === "others" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500">
+              <Users className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight">Other Users&apos; Downloads</h1>
+              <p className="text-[11px] text-zinc-500">
+                Separate admin view of all media archived by other accounts
+              </p>
+            </div>
+          </div>
+          {owners.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setOwnerId("")}
+                className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                  ownerId === ""
+                    ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                    : "border-zinc-200 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400"
+                }`}
+              >
+                All ({owners.reduce((sum, o) => sum + o.count, 0)})
+              </button>
+              {owners.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setOwnerId((cur) => (cur === o.id ? "" : o.id))}
+                  className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                    ownerId === o.id
+                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-500"
+                      : "border-zinc-200 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400"
+                  }`}
+                >
+                  @{o.username} · {o.count}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Search + View Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -252,9 +305,13 @@ export function LibraryPage({
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 p-12 text-center dark:border-zinc-800">
           <Film className="mx-auto mb-2 h-7 w-7 text-zinc-400" />
-          <div className="text-sm font-semibold">No media matches your view</div>
+          <div className="text-sm font-semibold">
+            {scope === "others" ? "No downloads from other users yet" : "No media matches your view"}
+          </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Tap Capture URL or share a video link from Android to archive and stream.
+            {scope === "others"
+              ? "Videos downloaded by other accounts will appear here separately from your own library."
+              : "Tap Capture URL or share a video link from Android to archive and stream."}
           </p>
         </div>
       ) : viewMode === "grid" ? (
@@ -298,6 +355,11 @@ export function LibraryPage({
                       <ProviderGlyph badge={item.provider_badge} />
                       <ModeBadge mode={item.media_type} height={item.height} />
                       <StorageGlyph backend={item.storage_backend} />
+                      {scope === "others" && item.owner_username && (
+                        <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          @{item.owner_username}
+                        </span>
+                      )}
                       {isOffline && <OfflineGlyph />}
                     </div>
                     <h3
@@ -406,6 +468,11 @@ export function LibraryPage({
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-500">
                     <ProviderGlyph badge={item.provider_badge} />
                     <ModeBadge mode={item.media_type} height={item.height} />
+                    {scope === "others" && item.owner_username && (
+                      <span className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+                        @{item.owner_username}
+                      </span>
+                    )}
                     <span>{formatDuration(item.duration_sec)}</span>
                     <span>{formatBytes(item.total_size_bytes)}</span>
                     <span>{formatRelativeTime(item.created_at)}</span>
@@ -450,6 +517,11 @@ export function LibraryPage({
               <div className="flex min-w-0 items-center gap-2">
                 <ProviderGlyph badge={activeMedia.provider_badge} />
                 <ModeBadge mode={activeMedia.media_type} height={activeMedia.height} />
+                {scope === "others" && activeMedia.owner_username && (
+                  <span className="rounded border border-zinc-300 px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
+                    @{activeMedia.owner_username}
+                  </span>
+                )}
                 <h2 className="truncate text-sm font-semibold">{activeMedia.title}</h2>
               </div>
               <div className="flex items-center gap-1.5">
@@ -507,6 +579,11 @@ export function LibraryPage({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-500">
                   <span>
                     Uploader: <strong className="text-zinc-900 dark:text-zinc-100">{activeMedia.uploader || "—"}</strong>
+                    {activeMedia.owner_username && (
+                      <span className="ml-2 font-mono text-[11px] text-zinc-500">
+                        · Archived by @{activeMedia.owner_username}
+                      </span>
+                    )}
                   </span>
                   <span className="font-mono">
                     {formatBytes(activeMedia.total_size_bytes)} · {activeMedia.storage_backend.toUpperCase()}

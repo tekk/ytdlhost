@@ -261,3 +261,106 @@ async def test_full_end_to_end_api_flow(pg_client):
         )
         assert redir.status_code == 303
         assert "shared" in redir.headers["location"] or "url=" in redir.headers["location"]
+
+    # 9. Multi-user isolation & @admin separate "others" media view
+    alice_res = await client.post(
+        "/api/auth/users",
+        json={
+            "username": "alice",
+            "display_name": "Alice Member",
+            "password": "AlicePassword123!",
+            "is_admin": False,
+        },
+    )
+    assert alice_res.status_code == 200
+    alice_id = uuid.UUID(alice_res.json()["id"])
+
+    alice_media_id = uuid.uuid4()
+    alice_rel_dir = f"2026/12/{alice_media_id}"
+    alice_full_dir = media_root / alice_rel_dir
+    alice_full_dir.mkdir(parents=True)
+    (alice_full_dir / "clip.mp4").write_bytes(b"ALICEVIDEOBYTES")
+
+    async with factory() as db:
+        alice_stext = build_media_search_text(
+            title="Alice Private Mountain Vlog",
+            uploader="AliceCam",
+            extractor="tiktok",
+        )
+        db.add(
+            MediaItem(
+                id=alice_media_id,
+                user_id=alice_id,
+                title="Alice Private Mountain Vlog",
+                uploader="AliceCam",
+                source_url="https://tiktok.com/@alice/video/1",
+                webpage_url="https://tiktok.com/@alice/video/1",
+                extractor="tiktok",
+                provider_badge="TT",
+                media_type="video",
+                duration_sec=30.0,
+                width=1080,
+                height=1920,
+                fps=30.0,
+                vcodec="h264",
+                acodec="aac",
+                total_size_bytes=15,
+                storage_backend="local",
+                storage_dir=alice_rel_dir,
+                primary_file="clip.mp4",
+                download_file="clip.mp4",
+                search_text=alice_stext,
+                embedding=compute_local_embedding(alice_stext),
+            )
+        )
+        await db.commit()
+
+    # Admin's default own library does NOT mix Alice's video in, while reporting other_users_total=1
+    own_res = await client.get("/api/media")
+    assert own_res.status_code == 200
+    own_json = own_res.json()
+    assert [m["id"] for m in own_json["items"]] == [str(media_id)]
+    assert own_json["other_users_total"] == 1
+    assert len(own_json["owners"]) == 1
+    assert own_json["owners"][0]["username"] == "alice"
+
+    # Admin's separate "others" scope shows ONLY Alice's video with owner metadata and stream access
+    others_res = await client.get("/api/media", params={"scope": "others"})
+    assert others_res.status_code == 200
+    others_items = others_res.json()["items"]
+    assert len(others_items) == 1
+    assert others_items[0]["id"] == str(alice_media_id)
+    assert others_items[0]["owner_username"] == "alice"
+    assert others_items[0]["is_own"] is False
+
+    # Admin can stream, inspect, and update Alice's video directly
+    alice_stream = await client.get(f"/api/media/{alice_media_id}/stream")
+    assert alice_stream.status_code == 200
+    assert alice_stream.content == b"ALICEVIDEOBYTES"
+
+    alice_patch = await client.patch(
+        f"/api/media/{alice_media_id}", json={"is_favorite": True}
+    )
+    assert alice_patch.status_code == 200
+    assert alice_patch.json()["owner_username"] == "alice"
+    assert alice_patch.json()["is_favorite"] is True
+
+    # Non-admin Alice is strictly blocked from scope=others and from admin's media
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as alice_client:
+        login_alice = await alice_client.post(
+            "/api/auth/login",
+            json={"username": "alice", "password": "AlicePassword123!"},
+        )
+        assert login_alice.status_code == 200
+
+        alice_own = await alice_client.get("/api/media")
+        assert alice_own.status_code == 200
+        assert [m["id"] for m in alice_own.json()["items"]] == [str(alice_media_id)]
+
+        alice_forbidden = await alice_client.get("/api/media", params={"scope": "others"})
+        assert alice_forbidden.status_code == 403
+
+        alice_blocked_stream = await alice_client.get(f"/api/media/{media_id}/stream")
+        assert alice_blocked_stream.status_code == 404

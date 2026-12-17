@@ -134,8 +134,19 @@ export interface MediaTrackItem {
   size_bytes: number;
 }
 
+export interface MediaOwnerFacet {
+  id: string;
+  username: string;
+  display_name: string;
+  count: number;
+}
+
 export interface MediaItem {
   id: string;
+  owner_id?: string;
+  owner_username?: string | null;
+  owner_display_name?: string | null;
+  is_own?: boolean;
   title: string;
   description: string;
   uploader: string;

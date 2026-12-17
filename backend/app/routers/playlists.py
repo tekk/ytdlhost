@@ -119,7 +119,12 @@ async def add_playlist_item(
 ):
     pl = await db.get(Playlist, playlist_id)
     media = await db.get(MediaItem, payload.media_id)
-    if not pl or pl.user_id != user.id or not media or media.user_id != user.id:
+    if (
+        not pl
+        or pl.user_id != user.id
+        or not media
+        or (media.user_id != user.id and not user.is_admin)
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Playlist or media not found")
 
     existing = await db.get(PlaylistItem, (playlist_id, payload.media_id))

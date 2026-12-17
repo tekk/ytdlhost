@@ -34,9 +34,22 @@ def _safe_filename(title: str, ext: str) -> str:
     return f"{cleaned[:100]}{ext}"
 
 
-def serialize_media(item: MediaItem, include_tracks: bool = False) -> dict[str, Any]:
+def _can_access_media(item: MediaItem | None, user: User) -> bool:
+    return bool(item and (item.user_id == user.id or user.is_admin))
+
+
+def serialize_media(
+    item: MediaItem,
+    include_tracks: bool = False,
+    viewer_user_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    owner_obj = item.__dict__.get("owner")
     data = {
         "id": str(item.id),
+        "owner_id": str(item.user_id),
+        "owner_username": owner_obj.username if owner_obj else None,
+        "owner_display_name": owner_obj.display_name if owner_obj else None,
+        "is_own": (item.user_id == viewer_user_id) if viewer_user_id else True,
         "title": item.title,
         "description": item.description,
         "uploader": item.uploader,
@@ -167,17 +180,40 @@ async def list_media(
     media_type: str | None = Query(default=None),
     favorite: bool | None = Query(default=None),
     playlist_id: uuid.UUID | None = Query(default=None),
+    scope: str = Query(default="own", pattern="^(own|others|all)$"),
+    owner_id: uuid.UUID | None = Query(default=None),
     sort: str = Query(default="newest"),
     limit: int = Query(default=48, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = (
-        select(MediaItem)
-        .options(selectinload(MediaItem.tracks))
-        .where(MediaItem.user_id == user.id)
+    if (scope != "own" or owner_id is not None) and not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access required",
+        )
+
+    stmt = select(MediaItem).options(
+        selectinload(MediaItem.tracks),
+        selectinload(MediaItem.owner),
     )
+
+    if scope == "own":
+        scope_cond = MediaItem.user_id == user.id
+    elif scope == "others":
+        scope_cond = (
+            (MediaItem.user_id == owner_id)
+            if owner_id is not None
+            else (MediaItem.user_id != user.id)
+        )
+    else:  # all
+        scope_cond = (
+            (MediaItem.user_id == owner_id) if owner_id is not None else None
+        )
+
+    if scope_cond is not None:
+        stmt = stmt.where(scope_cond)
 
     if provider:
         stmt = stmt.where(MediaItem.provider_badge == provider.upper())
@@ -224,17 +260,39 @@ async def list_media(
     res = await db.execute(stmt.offset(offset).limit(limit))
     items = res.scalars().unique().all()
 
-    # Collect provider facet counts for clean UI filter chips
-    facet_res = await db.execute(
-        select(MediaItem.provider_badge, func.count(MediaItem.id))
-        .where(MediaItem.user_id == user.id)
-        .group_by(MediaItem.provider_badge)
-    )
+    # Collect provider facet counts for clean UI filter chips within current scope
+    facet_stmt = select(MediaItem.provider_badge, func.count(MediaItem.id))
+    if scope_cond is not None:
+        facet_stmt = facet_stmt.where(scope_cond)
+    facet_res = await db.execute(facet_stmt.group_by(MediaItem.provider_badge))
     providers = [{"badge": row[0], "count": row[1]} for row in facet_res.all()]
 
+    owners: list[dict[str, Any]] = []
+    other_users_total = 0
+    if user.is_admin:
+        owners_res = await db.execute(
+            select(User.id, User.username, User.display_name, func.count(MediaItem.id))
+            .join(MediaItem, MediaItem.user_id == User.id)
+            .where(MediaItem.user_id != user.id)
+            .group_by(User.id, User.username, User.display_name)
+            .order_by(func.count(MediaItem.id).desc(), User.username.asc())
+        )
+        for uid, uname, dname, cnt in owners_res.all():
+            owners.append(
+                {
+                    "id": str(uid),
+                    "username": uname,
+                    "display_name": dname,
+                    "count": cnt,
+                }
+            )
+            other_users_total += cnt
+
     return {
-        "items": [serialize_media(m, include_tracks=True) for m in items],
+        "items": [serialize_media(m, include_tracks=True, viewer_user_id=user.id) for m in items],
         "providers": providers,
+        "owners": owners,
+        "other_users_total": other_users_total,
     }
 
 
@@ -246,13 +304,13 @@ async def get_media_detail(
 ):
     res = await db.execute(
         select(MediaItem)
-        .options(selectinload(MediaItem.tracks))
-        .where(MediaItem.id == media_id, MediaItem.user_id == user.id)
+        .options(selectinload(MediaItem.tracks), selectinload(MediaItem.owner))
+        .where(MediaItem.id == media_id)
     )
     item = res.scalar_one_or_none()
-    if not item:
+    if not _can_access_media(item, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media item not found")
-    return serialize_media(item, include_tracks=True)
+    return serialize_media(item, include_tracks=True, viewer_user_id=user.id)
 
 
 @router.patch("/{media_id}")
@@ -264,11 +322,11 @@ async def update_media(
 ):
     res = await db.execute(
         select(MediaItem)
-        .options(selectinload(MediaItem.tracks))
-        .where(MediaItem.id == media_id, MediaItem.user_id == user.id)
+        .options(selectinload(MediaItem.tracks), selectinload(MediaItem.owner))
+        .where(MediaItem.id == media_id)
     )
     item = res.scalar_one_or_none()
-    if not item:
+    if not _can_access_media(item, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media item not found")
 
     reembed = False
@@ -303,8 +361,8 @@ async def update_media(
         )
 
     await db.commit()
-    await db.refresh(item)
-    return serialize_media(item, include_tracks=True)
+    await db.refresh(item, attribute_names=["updated_at", "is_favorite", "title", "description", "tags"])
+    return serialize_media(item, include_tracks=True, viewer_user_id=user.id)
 
 
 @router.delete("/{media_id}")
@@ -314,7 +372,7 @@ async def delete_media(
     db: AsyncSession = Depends(get_db),
 ):
     item = await db.get(MediaItem, media_id)
-    if not item or item.user_id != user.id:
+    if not _can_access_media(item, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media item not found")
 
     storage = await get_storage_backend(db)
@@ -334,7 +392,7 @@ async def get_media_thumbnail(
     db: AsyncSession = Depends(get_db),
 ):
     item = await db.get(MediaItem, media_id)
-    if not item or item.user_id != user.id or not item.thumbnail_file:
+    if not _can_access_media(item, user) or not item.thumbnail_file:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thumbnail not found")
     storage = await get_storage_backend(db)
     return await stream_stored_file(
@@ -355,7 +413,7 @@ async def get_media_subtitle(
     if ".." in sub_file:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid path")
     item = await db.get(MediaItem, media_id)
-    if not item or item.user_id != user.id:
+    if not _can_access_media(item, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")
     storage = await get_storage_backend(db)
     rel = f"{item.storage_dir}/subs/{sub_file.lstrip('/')}"
@@ -371,7 +429,7 @@ async def stream_media(
     db: AsyncSession = Depends(get_db),
 ):
     item = await db.get(MediaItem, media_id)
-    if not item or item.user_id != user.id:
+    if not _can_access_media(item, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media item not found")
 
     target_rel = item.download_file or item.primary_file
@@ -402,7 +460,7 @@ async def stream_media_abr(
     if ".." in asset_path or asset_path.startswith("/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid HLS path")
     item = await db.get(MediaItem, media_id)
-    if not item or item.user_id != user.id or not item.abr_master_file:
+    if not _can_access_media(item, user) or not item.abr_master_file:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ABR package not found")
 
     storage = await get_storage_backend(db)

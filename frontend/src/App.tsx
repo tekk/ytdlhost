@@ -23,6 +23,7 @@ import type {
   CookieProfileItem,
   DownloadJobItem,
   MediaItem,
+  MediaOwnerFacet,
   PlaylistSummary,
   SystemStatus,
   UserProfile,
@@ -47,6 +48,11 @@ function AuthenticatedApp() {
 
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [providers, setProviders] = useState<Array<{ badge: string; count: number }>>([]);
+  const [otherMedia, setOtherMedia] = useState<MediaItem[]>([]);
+  const [otherProviders, setOtherProviders] = useState<Array<{ badge: string; count: number }>>([]);
+  const [otherOwners, setOtherOwners] = useState<MediaOwnerFacet[]>([]);
+  const [otherUsersMediaCount, setOtherUsersMediaCount] = useState(0);
+
   const [jobs, setJobs] = useState<DownloadJobItem[]>([]);
   const [cookies, setCookies] = useState<CookieProfileItem[]>([]);
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
@@ -61,6 +67,15 @@ function AuthenticatedApp() {
     mediaType: "",
     favorite: false,
     playlistId: "",
+    ownerId: "",
+  });
+  const [otherFilters, setOtherFilters] = useState({
+    q: "",
+    provider: "",
+    mediaType: "",
+    favorite: false,
+    playlistId: "",
+    ownerId: "",
   });
 
   // Android Web Share Target staging state
@@ -123,7 +138,7 @@ function AuthenticatedApp() {
 
   const fetchMedia = useCallback(
     async (f = mediaFilters) => {
-      const qs = new URLSearchParams();
+      const qs = new URLSearchParams({ scope: "own" });
       if (f.q) qs.set("q", f.q);
       if (f.provider) qs.set("provider", f.provider);
       if (f.mediaType) qs.set("media_type", f.mediaType);
@@ -132,11 +147,40 @@ function AuthenticatedApp() {
       const res = await apiFetch<{
         items: MediaItem[];
         providers: Array<{ badge: string; count: number }>;
+        other_users_total?: number;
       }>(`/api/media?${qs.toString()}`);
       setMedia(res.items);
       setProviders(res.providers);
+      if (typeof res.other_users_total === "number") {
+        setOtherUsersMediaCount(res.other_users_total);
+      }
     },
     [mediaFilters]
+  );
+
+  const fetchOtherMedia = useCallback(
+    async (f = otherFilters) => {
+      if (!user?.is_admin) return;
+      const qs = new URLSearchParams({ scope: "others" });
+      if (f.q) qs.set("q", f.q);
+      if (f.provider) qs.set("provider", f.provider);
+      if (f.mediaType) qs.set("media_type", f.mediaType);
+      if (f.favorite) qs.set("favorite", "true");
+      if (f.ownerId) qs.set("owner_id", f.ownerId);
+      const res = await apiFetch<{
+        items: MediaItem[];
+        providers: Array<{ badge: string; count: number }>;
+        owners?: MediaOwnerFacet[];
+        other_users_total?: number;
+      }>(`/api/media?${qs.toString()}`);
+      setOtherMedia(res.items);
+      setOtherProviders(res.providers);
+      if (res.owners) setOtherOwners(res.owners);
+      if (typeof res.other_users_total === "number") {
+        setOtherUsersMediaCount(res.other_users_total);
+      }
+    },
+    [otherFilters, user?.is_admin]
   );
 
   const fetchJobs = useCallback(async () => {
@@ -180,6 +224,7 @@ function AuthenticatedApp() {
   useEffect(() => {
     if (!user) return;
     void fetchMedia();
+    if (user.is_admin) void fetchOtherMedia();
     void fetchJobs();
     void fetchCookies();
     void fetchPlaylists();
@@ -205,11 +250,12 @@ function AuthenticatedApp() {
             return copy;
           });
           void fetchMedia();
+          if (user.is_admin) void fetchOtherMedia();
         }
       } catch {}
     };
     return () => es.close();
-  }, [user, fetchMedia, fetchJobs, fetchCookies, fetchPlaylists]);
+  }, [user, fetchMedia, fetchOtherMedia, fetchJobs, fetchCookies, fetchPlaylists]);
 
   if (booting) {
     return (
@@ -249,12 +295,14 @@ function AuthenticatedApp() {
         activeTab={activeTab}
         onTabChange={(t) => {
           if (t !== "library") setActivePlaylistFilter("");
+          setSelectedMediaId(null);
           setActiveTab(t);
         }}
         user={user}
         status={status}
         activeJobCount={activeJobCount}
         offlineCount={offlineEntries.length}
+        otherUsersMediaCount={otherUsersMediaCount}
         onOpenCapture={() => {
           setSharedUrl("");
           setSharedTitle("");
@@ -267,6 +315,8 @@ function AuthenticatedApp() {
       >
         {activeTab === "library" && (
           <LibraryPage
+            key="own"
+            scope="own"
             items={media}
             providers={providers}
             playlists={playlists}
@@ -281,6 +331,29 @@ function AuthenticatedApp() {
               void fetchMedia(filters);
             }}
             onRefresh={() => void fetchMedia()}
+            onOfflineChanged={() => void refreshOffline()}
+          />
+        )}
+
+        {activeTab === "others" && user.is_admin && (
+          <LibraryPage
+            key="others"
+            scope="others"
+            items={otherMedia}
+            providers={otherProviders}
+            owners={otherOwners}
+            playlists={playlists}
+            offlineIds={offlineIds}
+            selectedMediaId={selectedMediaId}
+            onSelectMedia={setSelectedMediaId}
+            onOpenShare={setShareTargetMedia}
+            activePlaylistFilter=""
+            onClearPlaylistFilter={() => {}}
+            onQueryChange={(filters) => {
+              setOtherFilters(filters);
+              void fetchOtherMedia(filters);
+            }}
+            onRefresh={() => void fetchOtherMedia()}
             onOfflineChanged={() => void refreshOffline()}
           />
         )}

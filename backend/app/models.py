@@ -192,6 +192,7 @@ class MediaItem(Base):
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
 
+    owner: Mapped["User"] = relationship()
     tracks: Mapped[list["MediaTrack"]] = relationship(
         back_populates="media", cascade="all, delete-orphan"
     )
