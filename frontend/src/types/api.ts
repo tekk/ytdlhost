@@ -170,7 +170,7 @@ export interface MediaItem {
   has_abr: boolean;
   has_download_file: boolean;
   has_thumbnail: boolean;
-  subtitles: Array<{ lang: string; label: string; file: string }>;
+  subtitles: Array<{ lang: string; label: string; file: string; auto?: boolean }>;
   chapters: Array<{ title: string; start_time: number; end_time: number }>;
   tags: string[];
   used_cookie_profile_id: string | null;
@@ -261,7 +261,7 @@ export interface PublicSharePayload {
   abr_url?: string | null;
   download_url?: string | null;
   thumbnail_url?: string | null;
-  subtitles?: Array<{ lang: string; label: string; url: string }>;
+  subtitles?: Array<{ lang: string; label: string; url: string; auto?: boolean }>;
   chapters?: Array<{ title: string; start_time: number; end_time: number }>;
   tracks?: Array<{
     label: string;

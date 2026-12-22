@@ -355,6 +355,14 @@ export function LibraryPage({
                       <ProviderGlyph badge={item.provider_badge} />
                       <ModeBadge mode={item.media_type} height={item.height} />
                       <StorageGlyph backend={item.storage_backend} />
+                      {item.subtitles?.length > 0 && (
+                        <span
+                          className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+                          title={`${item.subtitles.length} embedded subtitle language(s)`}
+                        >
+                          CC·{item.subtitles.length}
+                        </span>
+                      )}
                       {scope === "others" && item.owner_username && (
                         <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                           @{item.owner_username}
@@ -468,6 +476,11 @@ export function LibraryPage({
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-500">
                     <ProviderGlyph badge={item.provider_badge} />
                     <ModeBadge mode={item.media_type} height={item.height} />
+                    {item.subtitles?.length > 0 && (
+                      <span className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+                        CC·{item.subtitles.length}
+                      </span>
+                    )}
                     {scope === "others" && item.owner_username && (
                       <span className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
                         @{item.owner_username}
@@ -560,6 +573,7 @@ export function LibraryPage({
 
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               <AbrPlayer
+                mediaId={activeMedia.id}
                 title={activeMedia.title}
                 artist={activeMedia.uploader || activeMedia.channel}
                 mediaType={activeMedia.media_type}
@@ -569,10 +583,12 @@ export function LibraryPage({
                 subtitles={(activeMedia.subtitles || []).map((s) => ({
                   lang: s.lang,
                   label: s.label,
+                  auto: s.auto,
                   url: `/api/media/${activeMedia.id}/subtitles/${s.file.split("/").pop()}`,
                 }))}
                 chapters={activeMedia.chapters}
                 tracks={activeMedia.tracks}
+                onSubtitlesSynced={onRefresh}
               />
 
               <div className="rounded-xl border border-zinc-200 p-4 text-xs dark:border-zinc-800">

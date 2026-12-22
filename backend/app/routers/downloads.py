@@ -47,6 +47,7 @@ class CreateJobsPayload(BaseModel):
     container: str = Field(default="mp4", pattern="^(mp4|mkv|webm)$")
     audio_format: str = Field(default="m4a", pattern="^(m4a|mp3|opus)$")
     embed_subtitles: bool = True
+    auto_subtitles: bool = True
     embed_chapters: bool = True
     sponsorblock: bool = False
     keep_flat_mp4: bool = True
@@ -150,6 +151,7 @@ async def create_jobs(
         "container": payload.container,
         "audio_format": payload.audio_format,
         "embed_subtitles": payload.embed_subtitles,
+        "auto_subtitles": payload.auto_subtitles,
         "embed_chapters": payload.embed_chapters,
         "sponsorblock": payload.sponsorblock,
         "keep_flat_mp4": payload.keep_flat_mp4,

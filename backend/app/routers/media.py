@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
@@ -14,15 +16,17 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import get_settings
 from app.db import get_db
 from app.dependencies import get_current_user
 from app.models import MediaItem, MediaTrack, PlaylistItem, User
+from app.services.downloader import extract_embedded_subtitles_to_vtt
 from app.services.embeddings import build_media_search_text, generate_embedding
 from app.services.runtime_settings import (
     get_effective_embedding_config,
     get_storage_backend,
 )
-from app.services.storage import StorageBackend, parse_byte_range
+from app.services.storage import LocalNFSStorage, StorageBackend, parse_byte_range
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -429,6 +433,63 @@ async def get_media_subtitle(
     storage = await get_storage_backend(db)
     rel = f"{item.storage_dir}/subs/{sub_file.lstrip('/')}"
     return await stream_stored_file(storage, rel, None)
+
+
+@router.post("/{media_id}/subtitles/sync")
+async def sync_embedded_media_subtitles(
+    media_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Inspect container subtitle streams embedded inside the video file and expose them as WebVTT."""
+    item = await db.get(MediaItem, media_id)
+    if not _can_access_media(item, user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")
+
+    target_rel = item.download_file or item.primary_file
+    if not target_rel or target_rel.endswith(".m3u8"):
+        return {"subtitles": item.subtitles or []}
+
+    storage = await get_storage_backend(db)
+    settings = get_settings()
+    temp_root = Path(settings.temp_root)
+    temp_root.mkdir(parents=True, exist_ok=True)
+    tmp_dir = Path(tempfile.mkdtemp(prefix="subsync_", dir=str(temp_root)))
+    try:
+        video_path: Path | None = None
+        if isinstance(storage, LocalNFSStorage):
+            candidate = storage.media_root / item.storage_dir / target_rel
+            if candidate.is_file():
+                video_path = candidate
+        else:
+            rel_key = f"{item.storage_dir}/{target_rel}"
+            meta = await storage.stat_file(rel_key)
+            if meta and meta.size_bytes > 0:
+                dl_tmp = tmp_dir / Path(target_rel).name
+                stream_iter = await storage.open_range_stream(rel_key, 0, meta.size_bytes - 1)
+                with dl_tmp.open("wb") as fh:
+                    async for chunk in stream_iter:
+                        fh.write(chunk)
+                video_path = dl_tmp
+
+        if not video_path or not video_path.is_file():
+            return {"subtitles": item.subtitles or []}
+
+        existing = list(item.subtitles or [])
+        updated = await extract_embedded_subtitles_to_vtt(
+            video_path,
+            tmp_dir,
+            existing,
+            threads=settings.ffmpeg_threads,
+        )
+        if len(updated) > len(existing) and (tmp_dir / "subs").is_dir():
+            await storage.import_directory(tmp_dir / "subs", f"{item.storage_dir}/subs")
+            item.subtitles = updated
+            await db.commit()
+            await db.refresh(item, attribute_names=["subtitles", "updated_at"])
+        return {"subtitles": item.subtitles or []}
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 @router.get("/{media_id}/stream")

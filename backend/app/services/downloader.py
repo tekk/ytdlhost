@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
 import shutil
 import threading
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import yt_dlp
+from yt_dlp.utils import ISO639Utils
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,120 @@ TARGET_BITRATE_BY_HEIGHT = {
 }
 
 DEFAULT_LADDER = [1080, 720, 480, 360]
+
+HUMAN_LANG_NAMES: dict[str, str] = {
+    "en": "English",
+    "sk": "Slovenčina",
+    "cs": "Čeština",
+    "de": "Deutsch",
+    "es": "Español",
+    "fr": "Français",
+    "it": "Italiano",
+    "pl": "Polski",
+    "pt": "Português",
+    "nl": "Nederlands",
+    "hu": "Magyar",
+    "ro": "Română",
+    "uk": "Українська",
+    "ru": "Русский",
+    "ja": "日本語",
+    "ko": "한국어",
+    "zh": "中文",
+    "ar": "العربية",
+    "tr": "Türkçe",
+    "sv": "Svenska",
+    "no": "Norsk",
+    "da": "Dansk",
+    "fi": "Suomi",
+    "el": "Ελληνικά",
+    "hi": "हिन्दी",
+    "vi": "Tiếng Việt",
+    "th": "ไทย",
+    "id": "Indonesia",
+}
+
+TEXT_SUBTITLE_CODECS = {
+    "subrip",
+    "srt",
+    "mov_text",
+    "webvtt",
+    "vtt",
+    "ass",
+    "ssa",
+    "text",
+}
+
+
+def _human_subtitle_label(lang: str, raw_name: str | None = None, is_auto: bool = False) -> str:
+    clean_lang = (lang or "und").strip()
+    base = clean_lang.split("-", 1)[0].split("_", 1)[0].lower()
+    if raw_name and raw_name.strip() and raw_name.strip().lower() != clean_lang.lower():
+        label = raw_name.strip()
+    else:
+        label = HUMAN_LANG_NAMES.get(base) or clean_lang.upper()
+        if "-" in clean_lang and base in HUMAN_LANG_NAMES:
+            suffix = clean_lang.split("-", 1)[1]
+            if suffix.lower() != "orig":
+                label = f"{label} ({suffix.upper()})"
+    if is_auto and "auto" not in label.lower():
+        label = f"{label} (Auto)"
+    return label
+
+
+def _iso639_2_code(lang: str) -> str:
+    clean = (lang or "und").strip()
+    base = clean.split("-", 1)[0].split("_", 1)[0].lower()
+    if len(base) == 3 and base.isalpha():
+        return base
+    return ISO639Utils.short2long(base) or ISO639Utils.short2long(clean) or "und"
+
+
+def _resolve_available_subtitles(
+    info: dict[str, Any], include_auto: bool = True
+) -> tuple[dict[str, dict[str, Any]], list[str], list[str]]:
+    """Return (meta_by_lang, manual_langs, auto_langs) across all available subtitle tracks."""
+    meta_by_lang: dict[str, dict[str, Any]] = {}
+    manual_langs: list[str] = []
+    auto_langs: list[str] = []
+
+    raw_subs = info.get("subtitles") or {}
+    for lang, items in raw_subs.items():
+        if not lang or lang in {"live_chat", "danmaku"}:
+            continue
+        raw_name = (
+            items[0].get("name")
+            if isinstance(items, list) and items and isinstance(items[0], dict)
+            else None
+        )
+        label = _human_subtitle_label(lang, str(raw_name) if raw_name else None, is_auto=False)
+        meta_by_lang[lang] = {"lang": lang, "name": label, "auto": False}
+        manual_langs.append(lang)
+
+    if include_auto:
+        auto_caps = info.get("automatic_captions") or {}
+        orig_lang = str(info.get("language") or "").strip()
+        allow_all_auto = len(auto_caps) <= 30
+        for lang, items in auto_caps.items():
+            if not lang or lang in {"live_chat", "danmaku"} or lang in meta_by_lang:
+                continue
+            item_list = [it for it in (items or []) if isinstance(it, dict)] if isinstance(items, list) else []
+            is_translated = bool(item_list) and all(
+                "tlang=" in str(it.get("url") or "") for it in item_list
+            )
+            is_orig = (
+                lang.endswith("-orig")
+                or (orig_lang and (lang == orig_lang or lang.startswith(f"{orig_lang}-")))
+                or not is_translated
+            )
+            if allow_all_auto or is_orig:
+                raw_name = item_list[0].get("name") if item_list else None
+                label = _human_subtitle_label(
+                    lang, str(raw_name) if raw_name else None, is_auto=True
+                )
+                meta_by_lang[lang] = {"lang": lang, "name": label, "auto": True}
+                auto_langs.append(lang)
+
+    return meta_by_lang, manual_langs, auto_langs
 
 
 def provider_badge_for_extractor(extractor: str | None) -> str:
@@ -224,13 +340,8 @@ def probe_url_sync(
     elif not ladder:
         ladder = [720, 480, 360]
 
-    subtitles_out = []
-    subs = info.get("subtitles") or {}
-    for lang, items in subs.items():
-        if lang == "live_chat":
-            continue
-        name = items[0].get("name", lang) if items and isinstance(items, list) else lang
-        subtitles_out.append({"lang": lang, "name": str(name), "auto": False})
+    sub_meta, _, _ = _resolve_available_subtitles(info, include_auto=True)
+    subtitles_out = list(sub_meta.values())
 
     chapters_out = []
     for ch in info.get("chapters") or []:
@@ -258,7 +369,7 @@ def probe_url_sync(
         "webpage_url": str(info.get("webpage_url") or url),
         "tags": list(info.get("tags") or [])[:25],
         "chapters": chapters_out,
-        "subtitles": subtitles_out[:30],
+        "subtitles": subtitles_out,
         "video_formats": video_formats,
         "audio_formats": audio_formats,
         "muxed_formats": muxed_formats,
@@ -421,18 +532,235 @@ def _compute_hls_dir_bandwidth(
     return total_bytes, avg_bps, peak_bps
 
 
-def _parse_vtt_subtitles(staging_dir: Path, base_stem: str) -> list[dict]:
+async def _parse_vtt_subtitles(
+    staging_dir: Path,
+    base_stem: str,
+    sub_meta_by_lang: dict[str, dict[str, Any]] | None = None,
+    cancel_event: threading.Event | None = None,
+    threads: int = 0,
+) -> list[dict]:
     subs_dir = staging_dir / "subs"
     subs_dir.mkdir(exist_ok=True)
+    meta_map = sub_meta_by_lang or {}
     out: list[dict] = []
-    for p in sorted(staging_dir.glob(f"{re.escape(base_stem)}.*.vtt")):
-        # filename looks like media.<lang>.vtt
-        parts = p.name.split(".")
-        lang = parts[-2] if len(parts) >= 3 else "und"
-        dest = subs_dir / f"{lang}.vtt"
-        shutil.move(str(p), str(dest))
-        out.append({"lang": lang, "label": lang.upper(), "file": f"subs/{lang}.vtt"})
+    seen_langs: set[str] = set()
+
+    prefix = f"{base_stem}."
+    candidates = sorted(
+        [
+            p
+            for p in staging_dir.iterdir()
+            if p.is_file()
+            and p.name.startswith(prefix)
+            and p.suffix.lower() in {".vtt", ".srt", ".ass", ".ssa"}
+        ],
+        key=lambda x: (0 if x.suffix.lower() == ".vtt" else 1, x.name),
+    )
+
+    for p in candidates:
+        raw_lang = p.name[len(prefix) : -len(p.suffix)]
+        if not raw_lang or raw_lang in {"live_chat", "danmaku"}:
+            p.unlink(missing_ok=True)
+            continue
+        safe_lang = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_lang).strip("._") or "und"
+        if safe_lang in seen_langs:
+            p.unlink(missing_ok=True)
+            continue
+
+        dest = subs_dir / f"{safe_lang}.vtt"
+        if p.suffix.lower() == ".vtt":
+            shutil.move(str(p), str(dest))
+        else:
+            rc, _, _ = await run_ffmpeg(
+                ["-i", str(p), "-f", "webvtt", str(dest)],
+                cancel_event=cancel_event,
+                threads=threads,
+            )
+            p.unlink(missing_ok=True)
+            if rc != 0 or not dest.exists():
+                continue
+
+        if dest.stat().st_size == 0:
+            dest.unlink(missing_ok=True)
+            continue
+
+        seen_langs.add(safe_lang)
+        m = meta_map.get(raw_lang) or meta_map.get(safe_lang) or {}
+        is_auto = bool(m.get("auto", False))
+        label = str(m.get("name") or _human_subtitle_label(raw_lang, None, is_auto=is_auto))
+        out.append(
+            {
+                "lang": safe_lang,
+                "label": label,
+                "auto": is_auto,
+                "file": f"subs/{safe_lang}.vtt",
+            }
+        )
     return out
+
+
+async def extract_embedded_subtitles_to_vtt(
+    media_path: Path,
+    staging_dir: Path,
+    existing_subs: list[dict],
+    cancel_event: threading.Event | None = None,
+    threads: int = 0,
+) -> list[dict]:
+    """Extract text-based subtitle streams already embedded inside a downloaded video container."""
+    if not media_path.exists():
+        return existing_subs
+
+    probe = await ffprobe_media(media_path)
+    streams = probe.get("streams") or []
+    sub_streams = [
+        (idx, s)
+        for idx, s in enumerate(
+            [st for st in streams if st.get("codec_type") == "subtitle"]
+        )
+        if str(s.get("codec_name") or "").lower() in TEXT_SUBTITLE_CODECS
+    ]
+    if not sub_streams:
+        return existing_subs
+
+    subs_dir = staging_dir / "subs"
+    subs_dir.mkdir(exist_ok=True)
+    known_langs = {s["lang"].lower() for s in existing_subs}
+    known_iso3 = {_iso639_2_code(s["lang"]) for s in existing_subs}
+    out = list(existing_subs)
+
+    for sub_idx, s in sub_streams:
+        tags = s.get("tags") or {}
+        raw_lang = str(tags.get("language") or f"track{sub_idx + 1}").strip()
+        safe_lang = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_lang).strip("._") or f"track{sub_idx + 1}"
+        if safe_lang.lower() in known_langs or (
+            raw_lang.lower() != "und" and _iso639_2_code(safe_lang) in known_iso3
+        ):
+            continue
+
+        dest = subs_dir / f"{safe_lang}.vtt"
+        rc, _, _ = await run_ffmpeg(
+            ["-i", str(media_path), "-map", f"0:s:{sub_idx}", "-f", "webvtt", str(dest)],
+            cancel_event=cancel_event,
+            threads=threads,
+        )
+        if rc == 0 and dest.exists() and dest.stat().st_size > 0:
+            raw_title = tags.get("title") or tags.get("name") or tags.get("handler_name")
+            label = _human_subtitle_label(
+                safe_lang, str(raw_title) if raw_title else None, is_auto=False
+            )
+            out.append(
+                {
+                    "lang": safe_lang,
+                    "label": label,
+                    "auto": False,
+                    "file": f"subs/{safe_lang}.vtt",
+                }
+            )
+            known_langs.add(safe_lang.lower())
+            known_iso3.add(_iso639_2_code(safe_lang))
+
+    return out
+
+
+async def embed_subtitles_into_container(
+    media_path: Path,
+    staging_dir: Path,
+    subs: list[dict],
+    cancel_event: threading.Event | None = None,
+    threads: int = 0,
+) -> None:
+    """Embed all WebVTT subtitle tracks as native subtitle metadata streams inside the media container."""
+    if not subs or not media_path.exists():
+        return
+
+    ext = media_path.suffix.lower()
+    if ext in {".mp4", ".mov", ".m4a"}:
+        sub_codec = "mov_text"
+    elif ext == ".webm":
+        sub_codec = "webvtt"
+    elif ext == ".mkv":
+        sub_codec = "srt"
+    else:
+        return
+
+    valid_tracks: list[tuple[dict, Path]] = []
+    for s in subs:
+        p = staging_dir / s["file"]
+        if p.is_file() and p.stat().st_size > 0:
+            valid_tracks.append((s, p))
+
+    if not valid_tracks:
+        return
+
+    async def _mux(tracks_to_embed: list[tuple[dict, Path]]) -> bool:
+        tmp_out = media_path.with_name(f"{media_path.stem}.submux{ext}")
+        args: list[str] = ["-i", str(media_path)]
+        for _, vtt_path in tracks_to_embed:
+            args.extend(["-i", str(vtt_path)])
+
+        args.extend(
+            [
+                "-map",
+                "0:v?",
+                "-map",
+                "0:a?",
+                "-dn",
+                "-ignore_unknown",
+                "-map_metadata",
+                "0",
+                "-map_chapters",
+                "0",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "copy",
+                "-c:s",
+                sub_codec,
+            ]
+        )
+        for idx, (s_meta, _) in enumerate(tracks_to_embed):
+            args.extend(["-map", f"{idx + 1}:0"])
+            iso_code = _iso639_2_code(s_meta["lang"])
+            title = s_meta.get("label") or s_meta["lang"]
+            args.extend(
+                [
+                    f"-metadata:s:s:{idx}",
+                    f"language={iso_code}",
+                    f"-metadata:s:s:{idx}",
+                    f"title={title}",
+                    f"-metadata:s:s:{idx}",
+                    f"handler_name={title}",
+                ]
+            )
+        if ext in {".mp4", ".mov", ".m4a"}:
+            args.extend(["-movflags", "+faststart"])
+        args.append(str(tmp_out))
+
+        rc, _, err = await run_ffmpeg(args, cancel_event=cancel_event, threads=threads)
+        if rc == 0 and tmp_out.exists() and tmp_out.stat().st_size > 0:
+            tmp_out.replace(media_path)
+            return True
+        tmp_out.unlink(missing_ok=True)
+        logger.warning("Subtitle mux warning (%d tracks into %s): %s", len(tracks_to_embed), media_path.name, err)
+        return False
+
+    if await _mux(valid_tracks):
+        return
+
+    filtered: list[tuple[dict, Path]] = []
+    for item in valid_tracks:
+        _, vtt_path = item
+        test_sub = staging_dir / f".probe_sub_{vtt_path.stem}.srt"
+        rc, _, _ = await run_ffmpeg(
+            ["-i", str(vtt_path), str(test_sub)],
+            cancel_event=cancel_event,
+            threads=threads,
+        )
+        test_sub.unlink(missing_ok=True)
+        if rc == 0:
+            filtered.append(item)
+    if filtered and len(filtered) < len(valid_tracks):
+        await _mux(filtered)
 
 
 @dataclass
@@ -515,6 +843,8 @@ async def build_abr_hls_package(
     video_sources: list[tuple[int, Path, bool]],  # (height, source_path, can_copy_h264)
     audio_source: Path | None,
     duration_sec: float,
+    subtitles: list[dict] | None = None,
+    staging_dir: Path | None = None,
     cancel_event: threading.Event | None = None,
     threads: int = 0,
     progress_cb: Callable[[str, float], None] | None = None,
@@ -742,6 +1072,41 @@ async def build_abr_hls_package(
 
     variant_entries.sort(key=lambda x: x["peak_bps"], reverse=True)
 
+    has_hls_subs = False
+    hls_sub_lines: list[str] = []
+    if subtitles and staging_dir is not None:
+        target_dur = max(4, int(math.ceil(duration_sec or 60.0)))
+        seg_dur = max(1.0, float(duration_sec or 60.0))
+        for s in subtitles:
+            src_vtt = staging_dir / s["file"]
+            if not src_vtt.is_file() or src_vtt.stat().st_size == 0:
+                continue
+            lang = s["lang"]
+            s_dir = abr_dir / "subs" / lang
+            s_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_vtt, s_dir / "track.vtt")
+            sub_m3u8 = "\n".join(
+                [
+                    "#EXTM3U",
+                    "#EXT-X-VERSION:3",
+                    f"#EXT-X-TARGETDURATION:{target_dur}",
+                    "#EXT-X-MEDIA-SEQUENCE:0",
+                    "#EXT-X-PLAYLIST-TYPE:VOD",
+                    f"#EXTINF:{seg_dur:.3f},",
+                    "track.vtt",
+                    "#EXT-X-ENDLIST",
+                    "",
+                ]
+            )
+            (s_dir / "index.m3u8").write_text(sub_m3u8, encoding="utf-8")
+            safe_name = str(s.get("label") or lang).replace('"', "'")
+            safe_lang = str(lang).replace('"', "")
+            hls_sub_lines.append(
+                f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="{safe_name}",'
+                f'LANGUAGE="{safe_lang}",DEFAULT=NO,AUTOSELECT=YES,URI="subs/{safe_lang}/index.m3u8"'
+            )
+            has_hls_subs = True
+
     master_lines = [
         "#EXTM3U",
         "#EXT-X-VERSION:6",
@@ -751,12 +1116,15 @@ async def build_abr_hls_package(
         master_lines.append(
             '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Default Audio",DEFAULT=YES,AUTOSELECT=YES,URI="audio/index.m3u8"'
         )
+    if has_hls_subs:
+        master_lines.extend(hls_sub_lines)
     for var in variant_entries:
         audio_attr = ',AUDIO="audio"' if has_audio else ""
+        subs_attr = ',SUBTITLES="subs"' if has_hls_subs else ""
         master_lines.append(
             f'#EXT-X-STREAM-INF:BANDWIDTH={var["peak_bps"]},AVERAGE-BANDWIDTH={var["avg_bps"]},'
             f'RESOLUTION={var["width"]}x{var["height"]},FRAME-RATE={var["fps"]:.3f},'
-            f'CODECS="{var["codecs"]}"{audio_attr}'
+            f'CODECS="{var["codecs"]}"{audio_attr}{subs_attr}'
         )
         master_lines.append(var["uri"])
 
@@ -869,6 +1237,7 @@ async def execute_download_job(
     ]
 
     embed_subs = bool(options.get("embed_subtitles", True))
+    include_auto_subs = bool(options.get("auto_subtitles", True))
     embed_chapters = bool(options.get("embed_chapters", True))
     sponsorblock = bool(options.get("sponsorblock", False))
     trim_start = str(options.get("trim_start") or "").strip()
@@ -908,12 +1277,23 @@ async def execute_download_job(
             ydl.download([webpage_url])
         return []
 
-    # Shared sidecar download: thumbnail + subtitles
+    # Resolve all available subtitle languages (manual + native auto-captions)
+    sub_meta_by_lang, manual_sub_langs, auto_sub_langs = (
+        _resolve_available_subtitles(info, include_auto=include_auto_subs)
+        if embed_subs
+        else ({}, [], [])
+    )
+    target_sub_langs = manual_sub_langs + auto_sub_langs
+    if embed_subs and not target_sub_langs:
+        target_sub_langs = ["all", "-live_chat", "-danmaku"]
+
+    # Shared sidecar download: thumbnail + all available subtitle languages
     sidecar_opts: dict[str, Any] = {
         "writethumbnail": True,
         "writesubtitles": embed_subs,
-        "writeautomaticsub": False,
-        "subtitlesformat": "vtt/srt/best",
+        "writeautomaticsub": bool(embed_subs and include_auto_subs and auto_sub_langs),
+        "subtitleslangs": target_sub_langs if embed_subs else [],
+        "subtitlesformat": "vtt/srt/ass/best",
         "postprocessors": [
             {"key": "FFmpegThumbnailsConvertor", "format": "webp"},
         ],
@@ -974,7 +1354,17 @@ async def execute_download_job(
 
         aprobe = await ffprobe_media(main_audio)
         ameta = _extract_video_audio_meta(aprobe)
-        subs = _parse_vtt_subtitles(staging_dir, "audio")
+        subs = await _parse_vtt_subtitles(
+            staging_dir,
+            "audio",
+            sub_meta_by_lang=sub_meta_by_lang,
+            cancel_event=cancel_event,
+            threads=ffmpeg_threads,
+        )
+        if embed_subs and subs and main_audio.suffix.lower() == ".m4a":
+            await embed_subtitles_into_container(
+                main_audio, staging_dir, subs, cancel_event=cancel_event, threads=ffmpeg_threads
+            )
         return DownloadArtifact(
             title=title,
             description=description,
@@ -1080,7 +1470,29 @@ async def execute_download_job(
             thumb_file.rename(new_thumb)
             thumb_name = new_thumb.name
 
-        subs = _parse_vtt_subtitles(staging_dir, "media")
+        subs = await _parse_vtt_subtitles(
+            staging_dir,
+            "media",
+            sub_meta_by_lang=sub_meta_by_lang,
+            cancel_event=cancel_event,
+            threads=ffmpeg_threads,
+        )
+        subs = await extract_embedded_subtitles_to_vtt(
+            main_file,
+            staging_dir,
+            subs,
+            cancel_event=cancel_event,
+            threads=ffmpeg_threads,
+        )
+        if embed_subs and subs:
+            _emit("muxing", f"Embedding {len(subs)} subtitle languages into video", 88.0)
+            await embed_subtitles_into_container(
+                main_file,
+                staging_dir,
+                subs,
+                cancel_event=cancel_event,
+                threads=ffmpeg_threads,
+            )
         vprobe = await ffprobe_media(main_file)
         vmeta = _extract_video_audio_meta(vprobe)
         return DownloadArtifact(
@@ -1182,7 +1594,13 @@ async def execute_download_job(
         new_thumb = staging_dir / f"thumb{thumb_file.suffix.lower()}"
         thumb_file.rename(new_thumb)
         thumb_name = new_thumb.name
-    subs = _parse_vtt_subtitles(staging_dir, "media")
+    subs = await _parse_vtt_subtitles(
+        staging_dir,
+        "media",
+        sub_meta_by_lang=sub_meta_by_lang,
+        cancel_event=cancel_event,
+        threads=ffmpeg_threads,
+    )
 
     # Download separate native H.264 rungs when available, or download master source once for transcode
     if len(matched_h264) >= 1 and chosen_audio is not None:
@@ -1244,7 +1662,17 @@ async def execute_download_job(
         for h in effective_ladder:
             video_sources.append((h, src_file, False))
 
-    # Optional flat MP4 alongside ABR for one-tap raw download
+    if video_sources:
+        _, primary_src_file, _ = max(video_sources, key=lambda x: x[0])
+        subs = await extract_embedded_subtitles_to_vtt(
+            primary_src_file,
+            staging_dir,
+            subs,
+            cancel_event=cancel_event,
+            threads=ffmpeg_threads,
+        )
+
+    # Optional flat MP4 alongside ABR for one-tap raw download (with all subtitles embedded inside video.mp4!)
     download_mp4_name: str | None = None
     if bool(options.get("keep_flat_mp4", True)) and video_sources:
         _, best_v_path, _ = max(video_sources, key=lambda x: x[0])
@@ -1277,6 +1705,16 @@ async def execute_download_job(
             if rc == 0 and flat_out.exists():
                 download_mp4_name = flat_out.name
 
+        if download_mp4_name and embed_subs and subs:
+            _emit("muxing", f"Embedding {len(subs)} subtitle languages into MP4", 60.0)
+            await embed_subtitles_into_container(
+                flat_out,
+                staging_dir,
+                subs,
+                cancel_event=cancel_event,
+                threads=ffmpeg_threads,
+            )
+
     _emit("transcoding_abr", "Building adaptive HLS multi-bitrate package", 62.0)
 
     def _abr_progress(detail: str, sub_pct: float) -> None:
@@ -1287,6 +1725,8 @@ async def execute_download_job(
         video_sources=video_sources,
         audio_source=audio_path,
         duration_sec=duration_sec,
+        subtitles=subs if embed_subs else None,
+        staging_dir=staging_dir,
         cancel_event=cancel_event,
         threads=ffmpeg_threads,
         progress_cb=_abr_progress,

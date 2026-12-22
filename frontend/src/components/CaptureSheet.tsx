@@ -47,6 +47,7 @@ export function CaptureSheet({
   const [selectedAudioFmt, setSelectedAudioFmt] = useState<string>("");
   const [cookieProfileId, setCookieProfileId] = useState<string>("");
   const [embedSubtitles, setEmbedSubtitles] = useState(true);
+  const [autoSubtitles, setAutoSubtitles] = useState(true);
   const [embedChapters, setEmbedChapters] = useState(true);
   const [sponsorblock, setSponsorblock] = useState(false);
   const [keepFlatMp4, setKeepFlatMp4] = useState(true);
@@ -169,6 +170,7 @@ export function CaptureSheet({
                 container,
                 audio_format: audioFormat,
                 embed_subtitles: embedSubtitles,
+                auto_subtitles: autoSubtitles,
                 embed_chapters: embedChapters,
                 sponsorblock,
                 keep_flat_mp4: keepFlatMp4,
@@ -184,6 +186,7 @@ export function CaptureSheet({
                 container,
                 audio_format: audioFormat,
                 embed_subtitles: embedSubtitles,
+                auto_subtitles: autoSubtitles,
                 embed_chapters: embedChapters,
                 sponsorblock,
                 keep_flat_mp4: keepFlatMp4,
@@ -589,15 +592,29 @@ export function CaptureSheet({
 
             <div className="flex flex-col justify-end gap-2">
               <div className="flex flex-wrap gap-3 text-xs text-zinc-600 dark:text-zinc-400">
-                <label className="flex cursor-pointer items-center gap-1.5">
+                <label className="flex cursor-pointer items-center gap-1.5" title="Download all available languages and embed directly inside video metadata">
                   <input
                     type="checkbox"
                     checked={embedSubtitles}
                     onChange={(e) => setEmbedSubtitles(e.target.checked)}
                     className="accent-emerald-500"
                   />
-                  <span>Subtitles</span>
+                  <span>
+                    Subtitles
+                    {probe?.subtitles?.length ? ` (${probe.subtitles.length})` : " (All langs)"}
+                  </span>
                 </label>
+                {embedSubtitles && (
+                  <label className="flex cursor-pointer items-center gap-1.5" title="Include automatic speech-recognized captions alongside manual subtitles">
+                    <input
+                      type="checkbox"
+                      checked={autoSubtitles}
+                      onChange={(e) => setAutoSubtitles(e.target.checked)}
+                      className="accent-emerald-500"
+                    />
+                    <span>Auto-CC</span>
+                  </label>
+                )}
                 <label className="flex cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"

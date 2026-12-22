@@ -105,12 +105,20 @@ export function OfflinePage({ entries, onRefresh }: OfflinePageProps) {
               </button>
             </div>
             <AbrPlayer
+              mediaId={playingEntry.item.id}
               title={playingEntry.item.title}
               artist={playingEntry.item.uploader}
               mediaType={playingEntry.item.media_type}
               streamUrl={playingEntry.item.stream_url}
               abrUrl={playingEntry.item.abr_url}
               posterUrl={playingEntry.item.thumbnail_url}
+              subtitles={(playingEntry.item.subtitles || []).map((s) => ({
+                lang: s.lang,
+                label: s.label,
+                auto: s.auto,
+                url: `/api/media/${playingEntry.item.id}/subtitles/${s.file.split("/").pop()}`,
+              }))}
+              chapters={playingEntry.item.chapters}
             />
           </div>
         </div>

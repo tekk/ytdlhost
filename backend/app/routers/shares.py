@@ -216,6 +216,7 @@ def _public_media_payload(share: ShareLink, media: MediaItem, access_token: str 
             {
                 "lang": s["lang"],
                 "label": s.get("label", s["lang"]),
+                "auto": bool(s.get("auto", False)),
                 "url": f"/api/public/shares/{share.slug}/subtitles/{Path(s['file']).name}{q}",
             }
             for s in (media.subtitles or [])
