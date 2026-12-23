@@ -1,0 +1,1 @@
+Built ytdlhost — a self-hosted, YTDLnis-style media archiver and Android PWA Share Target with an AES-256-GCM cookie vault, multi-language subtitles embedded inside the video container, and YouTube-style Adaptive Bitrate fMP4 HLS streaming over HTTP/3. Open source (MIT) and ready for Coolify, Synology NAS, or S3.

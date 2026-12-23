@@ -1,0 +1,155 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 96px 160px;
+      font-family: Inter, sans-serif;
+    }
+    .out-grid {
+      display: flex;
+      gap: 24px;
+      width: 1560px;
+      margin-bottom: 56px;
+    }
+    .out-card {
+      flex: 1;
+      padding: 28px 30px;
+      border-radius: 20px;
+      background: #111114;
+      border: 1.5px solid #2a2a32;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .out-card-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .out-card-title {
+      font-size: 30px;
+      font-weight: 800;
+      color: #fafafa;
+      letter-spacing: -0.02em;
+    }
+    .out-card-body {
+      font-size: 21px;
+      line-height: 1.4;
+      color: #d4d4d8;
+    }
+    .out-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      text-align: center;
+    }
+    .out-logo-row {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .out-icon {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+    }
+    .out-wordmark {
+      font-size: 82px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: #fafafa;
+    }
+    .out-tagline {
+      font-size: 34px;
+      font-weight: 600;
+      color: #e4e4e7;
+      letter-spacing: -0.015em;
+    }
+    .out-footer-pill {
+      margin-top: 6px;
+      padding: 10px 24px;
+      border-radius: 9999px;
+      background: #06281e;
+      border: 1.5px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 19px;
+      font-weight: 700;
+      color: #34d399;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-outro" data-width="1920" data-height="1080">
+    <div id="out-cards-clip" class="clip" data-start="0" data-duration="4.71" data-track-index="1">
+      <div class="out-grid">
+        <div id="out-c1" class="out-card">
+          <span class="out-card-kicker">PGVECTOR + OFFLINE PWA</span>
+          <span class="out-card-title">Semantic Search &amp; Cache</span>
+          <span class="out-card-body">PostgreSQL 17 HNSW vector search plus offline device playback.</span>
+        </div>
+        <div id="out-c2" class="out-card">
+          <span class="out-card-kicker">PRIVATE SHARING</span>
+          <span class="out-card-title">Password &amp; QR Share Links</span>
+          <span class="out-card-body">Expiring /s/slug links with view caps, OpenGraph cards, and ABR.</span>
+        </div>
+        <div id="out-c3" class="out-card">
+          <span class="out-card-kicker">DEPLOY ANYWHERE</span>
+          <span class="out-card-title">Coolify · Synology NAS · S3</span>
+          <span class="out-card-body">EXDEV-safe NFS storage, S3 buckets, and Caddy/Traefik HTTP/3.</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="out-brand-clip" class="clip" data-start="2.10" data-duration="2.61" data-track-index="2">
+      <div id="out-brand-inner" class="out-brand">
+        <div class="out-logo-row">
+          <img src="assets/icon.svg" alt="ytdlhost" class="out-icon" />
+          <span class="out-wordmark">ytdlhost</span>
+        </div>
+        <div class="out-tagline" data-var-text="outro-tagline">Self-hosted. Private. Open source.</div>
+        <div class="out-footer-pill">MIT LICENSE · DOCKER COMPOSE · HTTP/3 READY</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Spaced card arrivals on every-other-beat for full legibility: 15.29s (0.0s), 15.84s (0.55s), 16.38s (1.09s)
+    // beat-grid: card 1 at 15.29s, card 2 at 15.84s, card 3 at 16.38s
+    tl.fromTo(
+      "#out-c1",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.34, ease: "expo.out" },
+      0.02
+    );
+    tl.fromTo(
+      "#out-c2",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.34, ease: "expo.out" },
+      0.55
+    );
+    tl.fromTo(
+      "#out-c3",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.34, ease: "expo.out" },
+      1.09
+    );
+
+    // beat-locked: 17.47s global (2.18s local) — final ytdlhost brand lockup, then dead still through 20.00s
+    tl.fromTo(
+      "#out-brand-inner",
+      { opacity: 0, scale: 0.93, filter: "blur(10px)" },
+      { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.42, ease: "expo.out" },
+      2.18
+    );
+
+    window.__timelines["scene-outro"] = tl;
+  </script>
+</template>

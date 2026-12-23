@@ -1,0 +1,180 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 108px 192px;
+      font-family: Inter, sans-serif;
+    }
+    .hook-kicker-wrap {
+      margin-bottom: 34px;
+    }
+    .hook-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 22px;
+      border-radius: 9999px;
+      background: #111114;
+      border: 1.5px solid #27272a;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      font-weight: 600;
+      color: #e4e4e7;
+      letter-spacing: 0.02em;
+    }
+    .hook-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #34d399;
+    }
+    .hook-accent-code {
+      color: #34d399;
+    }
+    .hook-title-wrap {
+      text-align: center;
+      max-width: 1440px;
+      margin-bottom: 28px;
+    }
+    .hook-title {
+      font-size: 92px;
+      line-height: 1.04;
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      color: #fafafa;
+    }
+    .hook-title-em {
+      color: #34d399;
+    }
+    .hook-sub-wrap {
+      margin-bottom: 44px;
+      text-align: center;
+    }
+    .hook-sub {
+      font-size: 30px;
+      font-weight: 500;
+      color: #d4d4d8;
+      letter-spacing: -0.01em;
+    }
+    .hook-pills-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .hook-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 24px;
+      border-radius: 14px;
+      background: #131317;
+      border: 1.5px solid #2e2e34;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      font-weight: 600;
+      color: #fafafa;
+    }
+    .hook-pill-tag {
+      color: #34d399;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-hook" data-width="1920" data-height="1080">
+    <div id="hook-kicker-clip" class="clip hook-kicker-wrap" data-start="0" data-duration="4.39" data-track-index="1">
+      <div id="hook-kicker-inner" class="hook-kicker">
+        <span class="hook-dot"></span>
+        <span>ANDROID PWA SHARE TARGET</span>
+        <span class="hook-accent-code">POST /share-target</span>
+      </div>
+    </div>
+
+    <div id="hook-title-clip" class="clip hook-title-wrap" data-start="0.22" data-duration="4.17" data-track-index="2">
+      <div id="hook-title-inner" class="hook-title">
+        Share from Android.<br />
+        <span class="hook-title-em">Stream like YouTube.</span>
+      </div>
+    </div>
+
+    <div id="hook-sub-clip" class="clip hook-sub-wrap" data-start="0.68" data-duration="3.71" data-track-index="3">
+      <div id="hook-sub-inner" class="hook-sub">
+        ytdlhost — Self-Hosted YTDLnis-Style Media Archiver &amp; Adaptive Bitrate Streamer
+      </div>
+    </div>
+
+    <div id="hook-pills-clip" class="clip" data-start="1.5" data-duration="2.89" data-track-index="4">
+      <div class="hook-pills-row">
+        <div id="hook-pill-1" class="hook-pill">
+          <span class="hook-pill-tag">HTTP/3</span>
+          <span>QUIC Transport</span>
+        </div>
+        <div id="hook-pill-2" class="hook-pill">
+          <span class="hook-pill-tag">AES-256-GCM</span>
+          <span>Cookie Vault</span>
+        </div>
+        <div id="hook-pill-3" class="hook-pill">
+          <span class="hook-pill-tag">fMP4 HLS</span>
+          <span>2160p → 360p ABR</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    tl.fromTo(
+      "#hook-kicker-inner",
+      { opacity: 0, y: -18, filter: "blur(8px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.34, ease: "expo.out" },
+      0.04
+    );
+
+    tl.fromTo(
+      "#hook-title-inner",
+      { opacity: 0, scale: 0.94, filter: "blur(10px)" },
+      { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.42, ease: "power4.out" },
+      0.24
+    );
+
+    tl.fromTo(
+      "#hook-sub-inner",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.36, ease: "power3.out" },
+      0.70
+    );
+
+    // beat-grid: pill 1 at 1.64s, pill 2 at 2.19s, pill 3 at 2.73s
+    tl.fromTo(
+      "#hook-pill-1",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.32, ease: "expo.out" },
+      1.64
+    );
+    tl.fromTo(
+      "#hook-pill-2",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.32, ease: "expo.out" },
+      2.19
+    );
+    tl.fromTo(
+      "#hook-pill-3",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.32, ease: "expo.out" },
+      2.73
+    );
+
+    // Clean exit right before 4.39s seam
+    tl.to(
+      "#hook-kicker-inner, #hook-title-inner, #hook-sub-inner, #hook-pill-1, #hook-pill-2, #hook-pill-3",
+      { opacity: 0, scale: 1.04, filter: "blur(8px)", duration: 0.22, ease: "power3.in" },
+      4.12
+    );
+
+    window.__timelines["scene-hook"] = tl;
+  </script>
+</template>

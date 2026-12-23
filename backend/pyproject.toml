@@ -1,6 +1,6 @@
 [project]
 name = "ytdlhost-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted YTDLnis-like media archiver, Android PWA share target, cookie vault, and ABR streaming server"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,0 +1,250 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 56px;
+      padding: 96px 140px;
+      font-family: Inter, sans-serif;
+    }
+    .cap-left {
+      width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .cap-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      align-self: flex-start;
+      padding: 8px 16px;
+      border-radius: 10px;
+      background: #06281e;
+      border: 1.5px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .cap-heading {
+      font-size: 58px;
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #fafafa;
+    }
+    .cap-desc {
+      font-size: 25px;
+      line-height: 1.45;
+      color: #d4d4d8;
+    }
+    .cap-card {
+      width: 890px;
+      padding: 32px;
+      border-radius: 24px;
+      background: #111114;
+      border: 1.5px solid #2e2e36;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      position: relative;
+    }
+    .cap-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #27272a;
+    }
+    .cap-card-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fafafa;
+    }
+    .cap-cookie-badge {
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #06281e;
+      border: 1px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      font-weight: 600;
+      color: #34d399;
+    }
+    .cap-url-box {
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: #18181c;
+      border: 1.5px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      color: #fafafa;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cap-url-tag {
+      color: #34d399;
+      font-weight: 700;
+    }
+    .cap-section-lbl {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      font-weight: 600;
+      color: #b4b4bd;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .cap-ladder {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .cap-rung {
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: #06281e;
+      border: 1.5px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .cap-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+    .cap-checks {
+      display: flex;
+      gap: 18px;
+      font-size: 19px;
+      font-weight: 600;
+      color: #e4e4e7;
+    }
+    .cap-chk {
+      color: #34d399;
+    }
+    .cap-cta {
+      padding: 16px 28px;
+      border-radius: 14px;
+      background: #fafafa;
+      color: #09090b;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-capture" data-width="1920" data-height="1080">
+    <div id="cap-left-clip" class="clip" data-start="0" data-duration="4.35" data-track-index="1">
+      <div id="cap-left-inner" class="cap-left">
+        <div class="cap-eyebrow">1,000+ PROVIDERS · YT-DLP + DENO</div>
+        <h2 class="cap-heading">Encrypted Android cookies. Full ABR ladder.</h2>
+        <p class="cap-desc">
+          Auto-matches domain cookies encrypted with AES-256-GCM, inspects streams, and packages native H.264 rungs into fMP4 HLS.
+        </p>
+      </div>
+    </div>
+
+    <div id="cap-card-clip" class="clip" data-start="0.12" data-duration="4.23" data-track-index="2">
+      <div id="cap-card-inner" class="cap-card">
+        <div class="cap-card-header">
+          <span class="cap-card-title">Capture Media · Format Inspector</span>
+          <span id="cap-cookie-pill" class="cap-cookie-badge">AES-256-GCM · youtube.com VALID</span>
+        </div>
+
+        <div class="cap-url-box">
+          <span>https://youtube.com/watch?v=cosmos-4k-open</span>
+          <span class="cap-url-tag">YT · 4K60</span>
+        </div>
+
+        <div class="cap-section-lbl">Adaptive Bitrate Ladder (fMP4 HLS)</div>
+        <div class="cap-ladder">
+          <span id="cap-r1" class="cap-rung">✓ 2160p</span>
+          <span id="cap-r2" class="cap-rung">✓ 1440p</span>
+          <span id="cap-r3" class="cap-rung">✓ 1080p</span>
+          <span id="cap-r4" class="cap-rung">✓ 720p</span>
+          <span id="cap-r5" class="cap-rung">✓ 480p</span>
+          <span id="cap-r6" class="cap-rung">✓ 360p</span>
+        </div>
+
+        <div class="cap-meta-row">
+          <div id="cap-checks-box" class="cap-checks">
+            <span><span class="cap-chk">✓</span> Subtitles (All Langs → MP4)</span>
+            <span><span class="cap-chk">✓</span> Chapters</span>
+          </div>
+          <div id="cap-cta-btn" class="cap-cta">Download ABR Pack</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    tl.fromTo(
+      "#cap-left-inner",
+      { opacity: 0, x: -36, filter: "blur(8px)" },
+      { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.38, ease: "expo.out" },
+      0.04
+    );
+
+    tl.fromTo(
+      "#cap-card-inner",
+      { opacity: 0, x: 48, scale: 0.96 },
+      { opacity: 1, x: 0, scale: 1, duration: 0.42, ease: "expo.out" },
+      0.14
+    );
+
+    // beat-grid: ladder rungs snap in across 0.95s..1.45s local (5.34s..5.84s global)
+    ["#cap-r1", "#cap-r2", "#cap-r3", "#cap-r4", "#cap-r5", "#cap-r6"].forEach((sel, idx) => {
+      tl.fromTo(
+        sel,
+        { opacity: 0, scale: 0.86 },
+        { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" },
+        0.95 + idx * 0.09
+      );
+    });
+
+    tl.fromTo(
+      "#cap-cookie-pill",
+      { opacity: 0, y: -10 },
+      { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" },
+      1.61
+    );
+
+    tl.fromTo(
+      "#cap-checks-box",
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" },
+      2.17
+    );
+
+    // Simulated button press at 3.25s local (7.64s global beat)
+    tl.to(
+      "#cap-cta-btn",
+      { scale: 0.93, backgroundColor: "#34d399", duration: 0.11, ease: "power2.in" },
+      3.25
+    );
+    tl.to(
+      "#cap-cta-btn",
+      { scale: 1.03, duration: 0.18, ease: "back.out(1.6)" },
+      3.36
+    );
+
+    tl.to(
+      "#cap-left-inner, #cap-card-inner",
+      { opacity: 0, y: -22, filter: "blur(8px)", duration: 0.20, ease: "power3.in" },
+      4.11
+    );
+
+    window.__timelines["scene-capture"] = tl;
+  </script>
+</template>

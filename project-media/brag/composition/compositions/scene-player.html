@@ -1,0 +1,293 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 76px 136px;
+      font-family: Inter, sans-serif;
+    }
+    .ply-top {
+      width: 1648px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .ply-headline {
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #fafafa;
+    }
+    .ply-headline-accent {
+      color: #34d399;
+    }
+    .ply-proto-pill {
+      padding: 10px 20px;
+      border-radius: 12px;
+      background: #06281e;
+      border: 1.5px solid #10b981;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 19px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .ply-stage {
+      width: 1648px;
+      height: 760px;
+      border-radius: 24px;
+      background: #111114;
+      border: 1.5px solid #2e2e36;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78);
+    }
+    .ply-screen-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      opacity: 0.42;
+    }
+    .ply-overlay-grid {
+      position: absolute;
+      inset: 0;
+      padding: 36px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 55%, rgba(9, 9, 11, 0.35) 0%, rgba(9, 9, 11, 0.82) 100%);
+    }
+    .ply-hud-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .ply-hud {
+      padding: 20px 26px;
+      border-radius: 16px;
+      background: rgba(9, 9, 11, 0.94);
+      border: 1.5px solid #2e2e36;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 19px;
+      line-height: 1.6;
+      color: #e4e4e7;
+    }
+    .ply-hud-title {
+      color: #34d399;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .ply-subs-panel {
+      padding: 20px 26px;
+      border-radius: 16px;
+      background: rgba(9, 9, 11, 0.94);
+      border: 1.5px solid #10b981;
+      width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ply-subs-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .ply-sub-langs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ply-lang-chip {
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #18181d;
+      border: 1px solid #32323a;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 17px;
+      font-weight: 600;
+      color: #e4e4e7;
+    }
+    .ply-lang-active {
+      background: #06281e;
+      border-color: #10b981;
+      color: #34d399;
+    }
+    .ply-caption-stage {
+      align-self: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+    .ply-caption-box {
+      padding: 18px 34px;
+      border-radius: 16px;
+      background: rgba(9, 9, 11, 0.95);
+      border: 1.5px solid #2e2e36;
+      font-size: 32px;
+      font-weight: 700;
+      color: #fafafa;
+      text-align: center;
+    }
+    .ply-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-radius: 16px;
+      background: rgba(9, 9, 11, 0.95);
+      border: 1.5px solid #27272a;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 18px;
+      color: #e4e4e7;
+    }
+    .ply-bar-pills {
+      display: flex;
+      gap: 14px;
+    }
+    .ply-bar-pill {
+      padding: 8px 16px;
+      border-radius: 10px;
+      background: #06281e;
+      border: 1px solid #10b981;
+      color: #34d399;
+      font-weight: 700;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-player" data-width="1920" data-height="1080">
+    <!-- beat-locked: 8.74s global (0.00s local) -->
+    <div id="ply-top-clip" class="clip" data-start="0" data-duration="6.55" data-track-index="1">
+      <div id="ply-top-inner" class="ply-top">
+        <div class="ply-headline">
+          YouTube-Style ABR Player · <span class="ply-headline-accent">Container-Embedded Subtitles</span>
+        </div>
+        <div class="ply-proto-pill">HTTP/3 · fMP4 HLS · Auto 1080p</div>
+      </div>
+    </div>
+
+    <div id="ply-stage-clip" class="clip" data-start="0.06" data-duration="6.49" data-track-index="2">
+      <div id="ply-stage-inner" class="ply-stage">
+        <img
+          src="assets/screens/screenshot-player-subtitles.png"
+          alt="ytdlhost ABR Player"
+          class="ply-screen-img"
+          data-layout-ignore
+        />
+        <div class="ply-overlay-grid" data-layout-allow-occlusion>
+          <div class="ply-hud-row">
+            <div id="ply-hud-card" class="ply-hud">
+              <div class="ply-hud-title">ABR TELEMETRY</div>
+              <div>Res: 1920×1080 · 4.85 Mbps</div>
+              <div>Codec: avc1.640028, mp4a.40.2</div>
+              <div>Tracks: 1080p · 720p · 480p · 360p</div>
+            </div>
+
+            <div id="ply-subs-card" class="ply-subs-panel">
+              <div class="ply-subs-hdr">
+                <span>EMBEDDED VIDEO METADATA</span>
+                <span>MP4 / MKV</span>
+              </div>
+              <div class="ply-sub-langs">
+                <span class="ply-lang-chip ply-lang-active">EN · English</span>
+                <span class="ply-lang-chip ply-lang-active">SK · Slovenčina</span>
+                <span class="ply-lang-chip">DE · Deutsch</span>
+                <span class="ply-lang-chip">JA · 日本語</span>
+                <span class="ply-lang-chip">+All Langs</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ply-caption-stage">
+            <div id="ply-cue-en" class="ply-caption-box">
+              EN · Adaptive fMP4 HLS switches bitrates seamlessly over HTTP/3.
+            </div>
+            <div id="ply-cue-sk" class="ply-caption-box" style="position: absolute">
+              SK · Všetky dostupné titulky sú vložené priamo vo videu (MP4 / MKV).
+            </div>
+          </div>
+
+          <div class="ply-bar">
+            <span>02:14 / 12:14 · Tears of Steel (4K Open Movie)</span>
+            <div class="ply-bar-pills">
+              <span class="ply-bar-pill">Auto · 1080p</span>
+              <span class="ply-bar-pill">CC · ALL LANGS · ±0.5s SYNC</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // beat-locked: 8.74s (scene start)
+    tl.fromTo(
+      "#ply-top-inner",
+      { opacity: 0, y: -20, filter: "blur(6px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.34, ease: "expo.out" },
+      0.02
+    );
+
+    tl.fromTo(
+      "#ply-stage-inner",
+      { opacity: 0, scale: 0.95 },
+      { opacity: 1, scale: 1, duration: 0.44, ease: "expo.out" },
+      0.06
+    );
+
+    tl.fromTo(
+      "#ply-hud-card",
+      { opacity: 0, x: -24 },
+      { opacity: 1, x: 0, duration: 0.32, ease: "power3.out" },
+      0.38
+    );
+
+    tl.fromTo(
+      "#ply-subs-card",
+      { opacity: 0, x: 24 },
+      { opacity: 1, x: 0, duration: 0.32, ease: "power3.out" },
+      0.52
+    );
+
+    tl.set("#ply-cue-sk", { autoAlpha: 0 }, 0);
+    tl.fromTo(
+      "#ply-cue-en",
+      { autoAlpha: 0, y: 12 },
+      { autoAlpha: 1, y: 0, duration: 0.30, ease: "power3.out" },
+      0.70
+    );
+
+    // beat-locked: 13.11s global (4.37s local) — live multi-language subtitle switch
+    tl.to(
+      "#ply-cue-en",
+      { autoAlpha: 0, y: -10, duration: 0.18, ease: "power2.in" },
+      4.20
+    );
+    tl.fromTo(
+      "#ply-cue-sk",
+      { autoAlpha: 0, y: 12 },
+      { autoAlpha: 1, y: 0, duration: 0.28, ease: "expo.out" },
+      4.37
+    );
+
+    tl.to(
+      "#ply-top-inner, #ply-stage-inner",
+      { opacity: 0, scale: 0.97, filter: "blur(8px)", duration: 0.22, ease: "power3.in" },
+      6.29
+    );
+
+    window.__timelines["scene-player"] = tl;
+  </script>
+</template>

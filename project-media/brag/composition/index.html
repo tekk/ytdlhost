@@ -1,0 +1,249 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Background","default":"#09090b"},
+    {"id":"color-card","type":"color","label":"Card Surface","default":"#111114"},
+    {"id":"color-border","type":"color","label":"Border","default":"#27272a"},
+    {"id":"color-ink","type":"color","label":"Primary Text","default":"#fafafa"},
+    {"id":"color-muted","type":"color","label":"Muted Text","default":"#b4b4bd"},
+    {"id":"color-accent","type":"color","label":"Emerald Accent","default":"#34d399"},
+    {"id":"font-display","type":"string","label":"Display Font","default":"Inter"},
+    {"id":"font-mono","type":"string","label":"Mono Font","default":"JetBrains Mono"},
+    {"id":"headline","type":"string","label":"Hook Headline","default":"Share from Android. Stream like YouTube."},
+    {"id":"outro-tagline","type":"string","label":"Outro Tagline","default":"Self-hosted. Private. Open source."}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>ytdlhost — Launch Film</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --color-ground: #09090b;
+        --color-card: #111114;
+        --color-border: #27272a;
+        --color-ink: #fafafa;
+        --color-muted: #b4b4bd;
+        --color-accent: #34d399;
+        --font-display: Inter, sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #09090b;
+        color: #fafafa;
+        font-family: Inter, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      #stage-ground {
+        position: absolute;
+        inset: 0;
+        background: #09090b;
+        z-index: 0;
+      }
+      #stage-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 96px 96px;
+        z-index: 0;
+      }
+      #stage-halo {
+        position: absolute;
+        left: 360px;
+        top: 140px;
+        width: 1200px;
+        height: 800px;
+        border-radius: 9999px;
+        background: radial-gradient(
+          circle,
+          rgba(16, 185, 129, 0.22) 0%,
+          rgba(16, 185, 129, 0.07) 42%,
+          rgba(9, 9, 11, 0) 74%
+        );
+        z-index: 0;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="stage-ground" data-layout-ignore></div>
+      <div id="stage-grid" data-layout-ignore></div>
+      <div id="stage-halo" data-layout-ignore></div>
+
+      <!-- 4 Back-to-back Product Scenes on Lane 1 -->
+      <div
+        id="scene-hook"
+        data-composition-id="scene-hook"
+        data-composition-src="compositions/scene-hook.html"
+        data-start="0"
+        data-duration="4.39"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <div
+        id="scene-capture"
+        data-composition-id="scene-capture"
+        data-composition-src="compositions/scene-capture.html"
+        data-start="4.39"
+        data-duration="4.35"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <div
+        id="scene-player"
+        data-composition-id="scene-player"
+        data-composition-src="compositions/scene-player.html"
+        data-start="8.74"
+        data-duration="6.55"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <div
+        id="scene-outro"
+        data-composition-id="scene-outro"
+        data-composition-src="compositions/scene-outro.html"
+        data-start="15.29"
+        data-duration="4.71"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <!-- Music Bed (Lane 2) -->
+      <audio
+        id="bg-music"
+        class="clip"
+        data-start="0"
+        data-duration="20"
+        data-track-index="2"
+        data-volume="0.34"
+        data-fade-in="0.4"
+        data-fade-out="1.8"
+        src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"
+      ></audio>
+
+      <!-- Non-overlapping Motion-Matched SFX (Lane 3) -->
+      <audio
+        id="sfx-hook"
+        class="clip"
+        data-start="0.32"
+        data-track-index="3"
+        data-volume="0.66"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-ladder"
+        class="clip"
+        data-start="5.34"
+        data-track-index="3"
+        data-volume="0.60"
+        src="assets/sfx/interface/switch_007.ogg"
+      ></audio>
+      <audio
+        id="sfx-click"
+        class="clip"
+        data-start="7.64"
+        data-track-index="3"
+        data-volume="0.72"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+      <audio
+        id="sfx-player"
+        class="clip"
+        data-start="8.74"
+        data-track-index="3"
+        data-volume="0.70"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-sub-switch"
+        class="clip"
+        data-start="13.11"
+        data-track-index="3"
+        data-volume="0.62"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-outro"
+        class="clip"
+        data-start="17.47"
+        data-track-index="3"
+        data-volume="0.64"
+        src="assets/sfx/impact/impactBell_heavy_000.ogg"
+      ></audio>
+    </div>
+
+    <script>
+      // Pre-extracted 30fps 8-band audio energy slices from extract-audio-data.py on vol-12
+      const AUDIO_SLICES = [
+        { t: 0.0, bass: 0.42 }, { t: 0.5, bass: 0.187 }, { t: 1.0, bass: 0.076 }, { t: 1.5, bass: 0.051 },
+        { t: 2.0, bass: 0.06 }, { t: 2.5, bass: 0.029 }, { t: 3.0, bass: 0.387 }, { t: 3.5, bass: 0.044 },
+        { t: 4.0, bass: 0.425 }, { t: 4.5, bass: 0.291 }, { t: 5.0, bass: 0.188 }, { t: 5.5, bass: 0.052 },
+        { t: 6.0, bass: 0.03 }, { t: 6.5, bass: 0.06 }, { t: 7.0, bass: 0.401 }, { t: 7.5, bass: 0.175 },
+        { t: 8.0, bass: 0.049 }, { t: 8.5, bass: 0.694 }, { t: 9.0, bass: 0.709 }, { t: 9.5, bass: 0.689 },
+        { t: 10.0, bass: 0.687 }, { t: 10.5, bass: 0.78 }, { t: 11.0, bass: 0.548 }, { t: 11.5, bass: 0.596 },
+        { t: 12.0, bass: 0.756 }, { t: 12.5, bass: 0.684 }, { t: 13.0, bass: 0.636 }, { t: 13.5, bass: 0.726 },
+        { t: 14.0, bass: 0.705 }, { t: 14.5, bass: 0.672 }, { t: 15.0, bass: 0.767 }, { t: 15.5, bass: 0.713 },
+        { t: 16.0, bass: 0.705 }, { t: 16.5, bass: 0.536 }, { t: 17.0, bass: 0.569 }, { t: 17.5, bass: 0.703 },
+        { t: 18.0, bass: 0.81 }, { t: 18.5, bass: 0.787 }, { t: 19.0, bass: 0.712 }, { t: 19.5, bass: 0.812 }
+      ];
+
+      const mainTl = gsap.timeline({ paused: true });
+      mainTl.set("#stage-halo", { scale: 1, opacity: 0.75 }, 0);
+      AUDIO_SLICES.forEach((sl) => {
+        mainTl.to(
+          "#stage-halo",
+          {
+            scale: 1 + sl.bass * 0.055,
+            opacity: 0.68 + sl.bass * 0.30,
+            duration: 0.48,
+            ease: "sine.inOut",
+          },
+          sl.t
+        );
+      });
+      window.__timelines["main"] = mainTl;
+    </script>
+  </body>
+</html>
