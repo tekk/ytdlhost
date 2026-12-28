@@ -13,7 +13,22 @@ COPY frontend/ ./
 RUN pnpm build
 
 # =============================================================================
-# Stage 2: Runtime (Python 3.13 + FastAPI + yt-dlp + FFmpeg + Deno)
+# Stage 2: Build gosu from source with latest Go stdlib (>= 1.26.12 / 1.27.5)
+# =============================================================================
+FROM golang:1.27.5-alpine AS gosu-builder
+
+ARG TARGETARCH
+RUN apk add --no-cache git \
+    && git clone --depth 1 https://github.com/tianon/gosu.git /src/gosu \
+    && cd /src/gosu \
+    && go mod edit -go=1.27.5 \
+    && go get -u ./... \
+    && go mod tidy \
+    && CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH:-amd64}" \
+       go build -trimpath -ldflags="-d -s -w" -o /out/gosu .
+
+# =============================================================================
+# Stage 3: Runtime (Python 3.13 + FastAPI + yt-dlp + FFmpeg + Deno)
 # =============================================================================
 FROM python:3.13-slim-bookworm AS runtime
 
@@ -23,13 +38,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PATH="/root/.deno/bin:/usr/local/bin:${PATH}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    ffmpeg \
-    gosu \
-    unzip \
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+       ca-certificates \
+       curl \
+       ffmpeg \
+       unzip \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=gosu-builder /out/gosu /usr/local/bin/gosu
 
 # Install Deno (required by modern yt-dlp YouTube EJS extractor)
 RUN set -eux; \
