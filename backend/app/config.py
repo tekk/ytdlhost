@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "ytdlhost"
-    app_version: str = "0.2.1"
+    app_version: str = "0.2.2"
 
     database_url: str = (
         "postgresql+asyncpg://ytdlhost:ytdlhost_change_me@db:5432/ytdlhost"
